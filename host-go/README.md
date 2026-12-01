@@ -16,7 +16,7 @@ skein's loader's output over `../image`, the git objects and the CIDs — not th
 |---|---|
 | `cmd/open-exchange` | run, help, version; setup refused (host/cli.ts main, run, startExchange) |
 | `firstrun` | host.env, the key, swap and discovery from the embedded images, discovery's names (cli.ts firstRun) |
-| `exchange` | swap's facts followed; the claim → amm.admin; the reconcile (host/exchange.ts) |
+| `exchange` | swap's facts followed: enable / paid enable → a token instance (its deploy event, the delivery to its sync row, start, terms, market), disable, token terms, discovery on/off, the claim → amm.admin; the swap app's self-update; the reconcile (host/exchange.ts) |
 | `events` | following an instance's event index (host/events.ts) |
 | `embedded`, `scripts/pack` | the images as the loader's output, embedded |
 | `testops` | the test op `idle` (only with SKEIN_TEST_CONTROL=on) |

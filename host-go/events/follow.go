@@ -106,3 +106,12 @@ func FollowNew(s Streams, handle string, q index.EventsQuery, on func(name strin
 		}
 	})
 }
+
+// Latest is events.ts latest: the latest event under exactly name on handle, its record; ok false when there is none.
+func Latest(s Streams, handle, name string) (map[string]any, bool, error) {
+	rows, err := s.Read(handle, index.EventsQuery{Name: name, Latest: true})
+	if err != nil || len(rows) == 0 {
+		return nil, false, err
+	}
+	return Record(rows[len(rows)-1]), true, nil
+}

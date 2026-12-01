@@ -126,7 +126,7 @@ func TestClaimGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	x := exchange.New(exchange.Options{Host: h, HostKey: identity, HostWallet: hw, Log: log.add, SwapAppVersion: app.Checked.Version()})
+	x := exchange.New(exchange.Options{Host: h, HostKey: identity, HostWallet: hw, Log: log.add, SwapApp: app})
 	stop, err := x.Watch()
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func TestClaimGrant(t *testing.T) {
 	}
 	x.Reconcile()
 	idle()
-	if !log.has("claimed: " + want[:8] + "… holds amm.admin on swap already") || log.count("granted to") != 1 {
+	if !log.has("claimed: "+want[:8]+"… holds amm.admin on swap already") || log.count("granted to") != 1 {
 		t.Fatalf("the reconcile with the grant held: %q", log.l)
 	}
 	if _, err := ops("idle", map[string]any{"op": "idle", "x": 1}); err == nil || err.Error() != "idle: no field x" {

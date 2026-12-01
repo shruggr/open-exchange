@@ -188,6 +188,10 @@ func startExchange(vars map[string]string, given env) (*running, error) {
 	if err != nil {
 		return nil, err
 	}
+	modules, _, err := embedded.Load()
+	if err != nil {
+		return nil, err
+	}
 	cfg, notes, err := compose.FromVars(vars)
 	if err != nil {
 		return nil, err
@@ -223,7 +227,7 @@ func startExchange(vars map[string]string, given env) (*running, error) {
 	}
 	log := func(l string) { given.out("[open-exchange] " + l) }
 	pl = pools.New(pools.Composed(h), log, store)
-	x := exchange.New(exchange.Options{Host: h, HostKey: identity, HostWallet: wallet, Log: log, SwapAppVersion: app.Checked.Version()})
+	x := exchange.New(exchange.Options{Host: h, HostKey: identity, HostWallet: wallet, Log: log, SwapApp: app, Modules: modules})
 	ops = testops.Folds(testops.Ops(h, x), pl)
 	if err := h.Serve(context.Background()); err != nil {
 		h.Close()

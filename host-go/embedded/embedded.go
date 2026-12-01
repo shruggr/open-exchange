@@ -92,7 +92,8 @@ func Resolver() images.Resolver {
 }
 
 // App is the stored app the image `image` names beside it under appKey (its etc/apps.json entry), read as an
-// install reads a stored app (images.ReadStoredApp): the swap app's self-update source is
+// install reads a stored app (images.ReadStoredApp), with every object of its tree as its Records (as install.ts
+// readApp gives a directory's: the plan sends those the instance lacks): the swap app's self-update source is
 // App("swap", "../../apps/swap") (plan-go-host-g3-g5.md G5(c)).
 func App(image, appKey string) (*images.AppTree, error) {
 	img, err := Image(image)
@@ -104,5 +105,12 @@ func App(image, appKey string) (*images.AppTree, error) {
 		return nil, fmt.Errorf("embedded image %s names no app %s beside it", image, appKey)
 	}
 	objs, _, _ := Load()
-	return images.ReadStoredApp(objs, tree)
+	t, err := images.ReadStoredApp(objs, tree)
+	if err != nil {
+		return nil, err
+	}
+	if t.Records, err = images.TreeObjects(objs, tree); err != nil {
+		return nil, err
+	}
+	return t, nil
 }
