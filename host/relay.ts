@@ -9,7 +9,7 @@
 //                        the validator's instance holds it and skein 0.3.3's door admits a txid-only entry for a held one)
 //             swap       the raw swap, the validator's signature slot OP_0
 //             pool       the pool outpoint it spends, <txid>_<vout>
-//             validator  the pool's ValidatorIdentity, 33 bytes
+//             validator  the pool's ValidatorIdentity, 33 bytes (checked for its shape; not sent: the request is unsigned)
 //             peerId     the validator's libp2p peer ID (the pools route's validatorPeerId)
 //   answer  200 the validator's reply as it is (DAG-JSON):   {ok: true, tx, txid, beef?}
 //                                                            {ok: false, reason, detail?, pool?, beef?}
@@ -26,21 +26,22 @@
 //      instance's own key for [1, "amm commission"], key ID the pool outpoint the swap spends (`<txid>_<vout>` of
 //      input 0; 0.21.0: a fresh key per swap, HANDOFF-2026-11-09 WALLET + SIGNER point 8), counterparty anyone,
 //      forSelf. Nothing else is checked: everything else is the validator's.
-//   2. the validator's request (skein next; plan-ox-port-answers Q1, David 2026-11-30): a `signed` request (BRC-169's
-//      envelope key "send") signed by the token instance's key through the host's key holder, outside any step
-//      (Router.signRequest), recipient the validator, POST /@<tokenId>/amm/validator/swap (to this node's own validator:
-//      /amm/validator/swap, the handle named by the call), body dag-cbor {funding: <the page's funding BEEF, as given>,
-//      swap: <the raw unsigned swap>, pool: "<txid>_<vout>"} — the BEEF is the proof (the validator's row's check hands
-//      it to its chain app's validate), the swap plain data; nonce the first 16 bytes of sha256("amm-swap-relay" ‖
-//      sha256(swap)) (`nonceOf`: the same swap, the same request; the kernel refuses an identical one, 409 ERR_REPLAYED).
-//   3. carried: to a peer, P2PHost.call on /skein/request/1.0.0 (one stream: one request frame, one answer frame
-//      dag-cbor {status, type?, body}: the validator's reply in `body`); when peerId is this host's own node, handed in
-//      as that node's inbound frame (Router.p2pInbound), as any other peer's frame would be. A LOST ANSWER (the call
-//      broke; Q4, David 2026-11-30: "read the outcome; no fresh nonce") is recovered by a READ: GET
-//      /@<tokenId>/amm/validator/outcome?nonce=<hex> on the same peer — 200: the reply the validator answered, taken as
-//      the answer (nothing sent again); 404 (it never took the request): the request sent ONCE more; anything else, or
-//      the read itself breaking: `unreachable`. A 409 ERR_REPLAYED (the same swap relayed before: its answer lost to
-//      the page) is recovered by the same read.
+//   2. the validator's request (skein next; plan-ox-port-answers Q1 and "node-to-node requests" Q2, David 2026-11-30:
+//      "the partial transaction is signed by the swapper, so why do we care who the relay is?"): PLAIN HTTP, no BRC-104,
+//      no sender — POST /@<tokenId>/amm/validator/swap, content-type application/cbor, body dag-cbor {funding: <the
+//      page's funding BEEF, as given>, swap: <the raw unsigned swap>, pool: "<txid>_<vout>"} — the BEEF proves itself
+//      (the validator's row's check hands it to its chain app's validate), the swap is authenticated by the swapper's
+//      own signatures in it. The swap's id (`swapIdOf`, the derivation amm-p2p 0.43.0's `nonceOf` made, kept): the
+//      first 16 bytes of sha256("amm-swap-relay" ‖ sha256(swap)), hex — the validator derives the same from the same
+//      bytes (skein-amm amm-validator messages.zig `swapId`) and files its answer under it.
+//   3. carried as ordinary HTTP (skein next a1894c8: real HTTP on a direct connection, the same router and handler as
+//      the HTTP listener): to a peer, P2PHost.fetch(<tokenId>, <peerId>, path, init) on /http/1.1 (the token
+//      instance's node sends); to this host's own node, Router.dispatch (the same handler, in process). A LOST ANSWER
+//      (the call broke; Q4, David 2026-11-30: "read the outcome; no fresh nonce") is recovered by a READ: GET
+//      /@<tokenId>/amm/validator/outcome?swap=<the swap's id> on the same node — 200: the reply the validator
+//      answered, taken as the answer (nothing sent again); 404 (it never took the request): the request sent ONCE
+//      more; anything else, or the read itself breaking: `unreachable`. (The same swap sent twice is answered by the
+//      validator from its state — the same transaction, not signed again.)
 //   4. a reply carrying `beef` (an accepted swap's, a pool_spent refusal's newest state) from ANOTHER node: delivered to
 //      the token instance's sync row /amm/sync (Router.submitBeef: the chain stage records it, the overlay judges every
 //      transaction of it its topic has not), so this host's instance holds it and broadcasts it ("every host that
@@ -49,8 +50,8 @@
 //      broadcast state"): a reply carrying a signed transaction (`tx`, an accepted swap) is answered when THIS host's
 //      broadcast of it is taken by Arcade (skein Router `broadcastTaken`, held from before step 4); refused by Arcade
 //      as invalid, the page gets `{ok: false, reason: "rejected", detail: <Arcade's reason>}`. On the validator's own
-//      host the frame's answer was held the same way already (skein `p2pInbound`), so a local reply is answered as it
-//      is. A reply with no transaction (a refusal) is answered at once, after its BEEF is taken in.
+//      host the answer was held the same way already (skein's handler holds every answer carrying a signed
+//      transaction, rule 10), so a local reply is answered as it is. A reply with no transaction (a refusal) is answered at once, after its BEEF is taken in.
 //
 // THE PAGE'S CONNECTION IS THE ONLY TIMER: the attempt lives exactly as long as the page's request. When the request
 // closes, `signal` fires and the host stops — a dial in progress cancelled, a request not yet written never written,
@@ -64,6 +65,10 @@ import type { Router, Skein } from "./skein.ts";
 type RouterRequest = import("@dcasegr/skein/dist/host/router.js").RouterRequest;
 type RouterResponse = import("@dcasegr/skein/dist/host/router.js").RouterResponse;
 type Rec = Record<string, unknown>;
+/** An HTTP request to the validator's node: the path as sent (with its query), headers, body. */
+interface Sent { method: string; path: string; headers: Record<string, string>; body?: Uint8Array }
+/** Its answer: status, content type, body bytes. */
+interface Got { status: number; type: string; body: Uint8Array }
 
 const TOKEN_ID = /^[0-9a-f]{64}_\d+$/;
 const OUTPOINT = /^[0-9a-f]{64}_(0|[1-9]\d{0,9})$/;
@@ -71,12 +76,15 @@ const OUTPOINT = /^[0-9a-f]{64}_(0|[1-9]\d{0,9})$/;
 export const SWAP_ROUTE = "/amm/swap";
 /** The token instance's app (skein-amm): its validator's rows and its overlay's sync row. */
 export const TOKEN_APP = "amm";
-/** The validator's swap request row (skein-amm next: request, role user, check amm.amm-validator.swapCheck). */
+/** The validator's swap request row (skein-amm next: request, role anyone — unsigned —, check amm.amm-validator.swapCheck). */
 export const VALIDATOR_SWAP_PATH = `/${TOKEN_APP}/validator/swap`;
-/** The validator's outcome read (skein-amm next: read, role anyone, ?nonce=<hex>; 404 unknown). */
+/** The validator's outcome read (skein-amm next: read, role anyone, ?swap=<the swap's id, 32 hex>; 404 unknown). */
 export const OUTCOME_PATH = `/${TOKEN_APP}/validator/outcome`;
-/** The token instance's public submit row (the overlay's: chain.beef + its admission at the door, STEAK). */
-export const SUBMIT_PATH = `/${TOKEN_APP}/submit`;
+/** The host's public submit (the bare host's, routed by X-Topics to the topic's instance: the token image's root row
+ *  /submit — chain.beef + the overlay's admission at the door, STEAK). */
+export const SUBMIT_PATH = "/submit";
+/** The token's topic (the X-Topics of a submission to it). */
+export const tokenTopic = (tokenId: string) => `tm_color_${tokenId}`;
 /** The overlay's holds read (`?txid=` → {} or {txid, tx, via, outpoint?, beef?: <Atomic BEEF hex>}). */
 export const HOLDS_PATH = `/${TOKEN_APP}/holds`;
 /** The token instance's sync row (the overlay's; the validator's BEEF is delivered there). */
@@ -105,6 +113,13 @@ const enc = (s: string) => new TextEncoder().encode(s);
 const answer = (status: number, v: unknown): RouterResponse => ({ status, headers: { "content-type": "application/json", "cache-control": "no-store" }, body: enc(toDagJson(v)) });
 const problem = (status: number, code: string, description: string) => answer(status, { status: "error", code, description });
 const hex = (b: Uint8Array | number[]) => Buffer.from(b).toString("hex");
+/** A broken call's text: undici's "fetch failed" with its cause (the dial refused, the connection reset…). */
+const errText = (e: unknown): string => {
+  const m = (e as Error)?.message ?? String(e);
+  const c = (e as { cause?: unknown })?.cause;
+  const cm = c instanceof Error ? c.message : c === undefined ? "" : String(c);
+  return cm && !m.includes(cm) ? `${m}: ${cm}` : m;
+};
 
 /** A value as DAG-JSON: bytes `{"/": {"bytes": <base64, unpadded>}}`, a CID `{"/": <text>}`, a bigint a JSON number. */
 export function toDagJson(v: unknown): string {
@@ -256,8 +271,12 @@ export function swapRequestBody(funding: Uint8Array, swapRaw: Uint8Array, pool: 
   return { funding, swap: swapRaw, pool };
 }
 
-/** The request's nonce (amm-p2p 0.43.0 `nonceOf`, kept: Q4): the first 16 bytes of sha256("amm-swap-relay" ‖ sha256(swap)). */
-export function nonceOf(swapRaw: number[]): Uint8Array {
+/**
+ * The swap's id (the outcome read's key; David 2026-11-30: the request is unsigned, so the outcome is read by the swap's
+ * own hash): the first 16 bytes of sha256("amm-swap-relay" ‖ sha256(swap)), `swap` the raw unsigned swap exactly as the
+ * request's body carries it — amm-p2p 0.43.0's `nonceOf` derivation, kept; skein-amm amm-validator `swapId` the same.
+ */
+export function swapIdOf(swapRaw: number[]): Uint8Array {
   const id = Hash.sha256(swapRaw);
   return Uint8Array.from(Hash.sha256([...Utils.toArray("amm-swap-relay", "utf8"), ...id]).slice(0, 16));
 }
@@ -314,16 +333,10 @@ export class Relay {
     const refused = commissionRule(swap, ours);
     if (refused) { this.o.log(`${tokenId}: swap on ${pool}: refused, nothing relayed (${refused.reason}: ${refused.detail})`); return answer(200, { ok: false, ...refused }); }
 
-    // 2. The request, signed with the token instance's key outside any step.
+    // 2. The request: plain HTTP, unsigned (the swapper's signatures are in the swap); its outcome keyed by the swap's id.
     const local = this.isLocal(tokenId, peerId);
-    const nonce = nonceOf(Array.from(swapRaw));
-    let request: Uint8Array;
-    try {
-      const raw = this.o.sk.raw;
-      const path = local ? VALIDATOR_SWAP_PATH : `/@${tokenId}${VALIDATOR_SWAP_PATH}`;
-      const r = await this.r.signRequest(tokenId, { recipient: validator, payload: raw.requestPayload("POST", path, swapRequestBody(funding, swapRaw, pool)), nonce });
-      request = this.o.sk.cid.encode(r).bytes;
-    } catch (e) { return problem(400, "ERR_BAD_REQUEST", `the validator's request: ${(e as Error).message}`); }
+    const id = swapIdOf(Array.from(swapRaw));
+    const request: Sent = { method: "POST", path: `/@${tokenId}${VALIDATOR_SWAP_PATH}`, headers: { "content-type": "application/cbor" }, body: this.o.sk.cid.encode(swapRequestBody(funding, swapRaw, pool)).bytes };
 
     // 2b. (planner's ruling 2026-11-30: token transactions reach an overlay one at a time, parents first, each its own
     //     submission) A validator on ANOTHER node: every staged token transaction the funding depends on delivered to its
@@ -336,8 +349,8 @@ export class Relay {
       }
     }
 
-    // 3. Carried: to the peer on one stream, or to this node's own validator as an inbound frame; a lost answer read.
-    const got = await this.carry(tokenId, peerId, local, request, nonce, signal);
+    // 3. Carried: HTTP to the peer over the direct connection, or to this node's own handler; a lost answer read.
+    const got = await this.carry(tokenId, peerId, local, request, id, signal);
     if ("unreachable" in got) {
       this.o.log(`${tokenId}: swap on ${pool} to ${peerId}: ${got.unreachable}`);
       return answer(200, { ok: false, reason: "unreachable", detail: got.unreachable });
@@ -378,33 +391,27 @@ export class Relay {
   }
 
   /**
-   * The request to the validator and its reply (step 3). Sent; its answer frame decoded. The call broke (the answer
-   * lost: Q4) → the outcome READ by the request's nonce: 200 → the reply it holds (nothing sent again); 404 → sent once
-   * more (a second break, or a second 404: unreachable); else unreachable. A 409 ERR_REPLAYED (this swap relayed
-   * before) → the same read. The page's signal ends it at any point.
+   * The request to the validator and its reply (step 3). Sent; its answer read. The call broke (the answer lost: Q4) →
+   * the outcome READ by the swap's id: 200 → the reply it holds (nothing sent again); 404 → sent once more (a second
+   * break, or a second 404: unreachable); else unreachable. The page's signal ends it at any point.
    */
-  private async carry(tokenId: string, peerId: string, local: boolean, request: Uint8Array, nonce: Uint8Array, signal?: AbortSignal): Promise<{ reply: Rec } | { unreachable: string }> {
+  private async carry(tokenId: string, peerId: string, local: boolean, request: Sent, id: Uint8Array, signal?: AbortSignal): Promise<{ reply: Rec } | { unreachable: string }> {
     for (let sends = 1; ; sends++) {
-      let frame: Uint8Array;
+      let got: Got;
       try {
         if (signal?.aborted) throw new Error("the call was cancelled: the page's request closed");
-        frame = await this.frame(tokenId, peerId, local, request, signal);
+        got = await this.http(tokenId, peerId, local, request, signal);
       } catch (e) {
-        const why = (e as Error).message;
-        if (signal?.aborted) return { unreachable: why };
-        // The answer lost (or the request never written): READ what the validator holds for this request.
-        const o = await this.outcome(tokenId, peerId, local, nonce, signal);
+        const why = errText(e);
+        if (signal?.aborted) return { unreachable: /cancelled/.test(why) ? why : `the call was cancelled: the page's request closed (${why})` };
+        // The answer lost (or the request never written): READ what the validator holds for this swap.
+        const o = await this.outcome(tokenId, peerId, local, id, signal);
         if ("reply" in o) { this.o.log(`${tokenId}: the validator's answer was lost (${why}): read by its outcome`); return o; }
         if ("unknown" in o && sends < 2) { this.o.log(`${tokenId}: the validator's answer was lost (${why}); its outcome unknown (404): sent once more`); continue; }
         return { unreachable: "unknown" in o ? `${why} (the outcome read: unknown)` : `${why} (the outcome read: ${o.unreachable})` };
       }
-      const a = this.answerOf(frame);
+      const a = this.answerOf(got);
       if ("reply" in a) return a;
-      if (a.status === 409 && a.code === "ERR_REPLAYED") {
-        const o = await this.outcome(tokenId, peerId, local, nonce, signal);
-        if ("reply" in o) return o;
-        return { unreachable: `${a.detail} (the outcome read: ${"unknown" in o ? "unknown" : o.unreachable})` };
-      }
       return { unreachable: a.detail };
     }
   }
@@ -415,9 +422,10 @@ export class Relay {
    * another node: each UNMINED transaction of the funding BEEF (no BUMP, not txid-only), parents first, that THIS host's
    * overlay for the token holds (its `/amm/holds?txid=`: the page submitted the staged transaction here; a sats-only
    * transaction no topic took is never held, never sent) — the validator's overlay asked the same (its `/amm/holds`, a
-   * read frame); not held there: this host's own Atomic BEEF of it (the holds answer's `beef`, back to proven
-   * transactions) POSTed to the validator's public submit row `/@<tokenId>/amm/submit` (a frame on the request protocol
-   * the relay already uses to that node), then held there required. → undefined: all held there; else the taker's answer
+   * plain GET); not held there: this host's own Atomic BEEF of it (the holds answer's `beef`, back to proven
+   * transactions) POSTed to the validator host's public `/submit` with `X-Topics: tm_color_<tokenId>` (plain HTTP over
+   * the direct connection: the bare host routes it to the token instance by its topic, as at the HTTP listener), then
+   * held there required. → undefined: all held there; else the taker's answer
    * {reason: "staged_refused" (the validator's overlay did not take it, or this host cannot give its BEEF) |
    * "unreachable" (the node did not answer), detail naming the transaction}.
    */
@@ -454,74 +462,63 @@ export class Relay {
     return typeof v.beef === "string" && /^[0-9a-f]+$/.test(v.beef) ? { beef: new Uint8Array(Buffer.from(v.beef, "hex")) } : {};
   }
 
-  /** The validator's overlay's holds read for `txid` (an unsigned read frame, GET /@<tokenId>/amm/holds?txid=). */
+  /** The validator's overlay's holds read for `txid` (plain HTTP, GET /@<tokenId>/amm/holds?txid=). */
   private async remoteHolds(tokenId: string, peerId: string, txid: string, signal?: AbortSignal): Promise<{ held: boolean } | { unreachable: string }> {
-    const read = this.o.sk.cid.encode({ kind: "request", payload: this.o.sk.raw.requestPayload("GET", `/@${tokenId}${HOLDS_PATH}`, undefined, { query: `?txid=${txid}` }) }).bytes;
-    let f: { status: number; body: Uint8Array };
-    try { f = this.plainFrame(await this.frame(tokenId, peerId, false, read, signal)); } catch (e) { return { unreachable: (e as Error).message }; }
+    let f: Got;
+    try { f = await this.http(tokenId, peerId, false, { method: "GET", path: `/@${tokenId}${HOLDS_PATH}?txid=${txid}`, headers: {} }, signal); } catch (e) { return { unreachable: errText(e) }; }
     if (f.status !== 200) return { unreachable: `the holds read answered ${f.status}` };
     let v: { txid?: unknown };
     try { v = JSON.parse(new TextDecoder().decode(f.body)) as typeof v; } catch { return { unreachable: "the holds read answered no JSON" }; }
     return { held: !!v && typeof v.txid === "string" };
   }
 
-  /** A BEEF POSTed to the validator's public submit row (an unsigned, content-proven request frame) → its status and refusal. */
+  /** A BEEF POSTed to the validator host's public /submit, X-Topics the token's topic (unsigned, content-proven) → its status and refusal. */
   private async remoteSubmit(tokenId: string, peerId: string, beef: Uint8Array, signal?: AbortSignal): Promise<{ status: number; code?: string; description?: string } | { unreachable: string }> {
-    const req = this.o.sk.cid.encode({ kind: "request", payload: this.o.sk.raw.requestPayload("POST", `/@${tokenId}${SUBMIT_PATH}`, beef, { headers: { "content-type": "application/octet-stream" } }) }).bytes;
-    let f: { status: number; body: Uint8Array };
-    try { f = this.plainFrame(await this.frame(tokenId, peerId, false, req, signal)); } catch (e) { return { unreachable: (e as Error).message }; }
+    let f: Got;
+    try { f = await this.http(tokenId, peerId, false, { method: "POST", path: SUBMIT_PATH, headers: { "content-type": "application/octet-stream", "x-topics": tokenTopic(tokenId) }, body: beef }, signal); } catch (e) { return { unreachable: errText(e) }; }
     let p: { code?: unknown; description?: unknown } | undefined;
     try { p = JSON.parse(new TextDecoder().decode(f.body)) as typeof p; } catch { /* not JSON */ }
     return { status: f.status, ...(typeof p?.code === "string" ? { code: p.code } : {}), ...(typeof p?.description === "string" ? { description: p.description } : {}) };
   }
 
-  /** An answer frame's status and body bytes (dag-cbor {status, type?, body}); an undecodable frame throws. */
-  private plainFrame(frame: Uint8Array): { status: number; body: Uint8Array } {
-    const f = this.o.sk.cid.decode(frame) as { status?: unknown; body?: unknown };
-    return { status: typeof f?.status === "number" ? f.status : 0, body: f?.body instanceof Uint8Array ? f.body : new Uint8Array() };
+  /**
+   * One HTTP request to the validator's node (skein next a1894c8: the same router and handler as the HTTP listener):
+   * a peer over the direct connection (P2PHost.fetch on /http/1.1, the token instance's node sending; an undici
+   * Response), or this host's own node in process (Router.dispatch). → status, content type and body bytes; a broken
+   * call (the dial refused, the connection reset, the body cut) throws.
+   */
+  private async http(tokenId: string, peerId: string, local: boolean, q: Sent, signal?: AbortSignal): Promise<Got> {
+    if (local) {
+      const r = await this.r.dispatch({ method: q.method, url: `${this.r.origin()}${q.path}`, headers: q.headers, body: q.body ?? new Uint8Array(), ...(signal ? { signal } : {}) });
+      return { status: r.status, type: r.headers["content-type"] ?? "", body: r.body };
+    }
+    const res = await this.r.p2p!.fetch(tokenId, peerId, q.path, { method: q.method, headers: q.headers, ...(q.body ? { body: q.body } : {}), ...(signal ? { signal } : {}) });
+    return { status: res.status, type: res.headers.get("content-type") ?? "", body: new Uint8Array(await res.arrayBuffer()) };
   }
 
-  /** One frame to the validator's node (a peer's stream, or this node's own inbound frame) → the answer frame's bytes. */
-  private async frame(tokenId: string, peerId: string, local: boolean, request: Uint8Array, signal?: AbortSignal): Promise<Uint8Array> {
-    if (local) return await this.localFrame(tokenId, peerId, request);
-    return (await this.r.p2p!.call(tokenId, peerId, this.o.sk.p2p.REQUEST_PROTOCOL, request, signal ? { signal } : {})).body;
-  }
-
-  /** An answer frame (dag-cbor {status, type?, body}): the validator's reply (status 200, body dag-cbor {ok, …}), or why not. */
-  private answerOf(frame: Uint8Array): { reply: Rec } | { status: number; code?: string; detail: string } {
-    let f: { status?: unknown; body?: unknown };
-    try { f = this.o.sk.cid.decode(frame) as typeof f; } catch { return { status: 0, detail: "the validator's answer is not dag-cbor" }; }
-    const status = typeof f?.status === "number" ? f.status : 0;
-    const body = f?.body instanceof Uint8Array ? f.body : undefined;
-    if (status === 200 && body) {
+  /** The validator's answer: its reply (status 200, body dag-cbor {ok, …}), or why not (a refusal: JSON {status, code, description}). */
+  private answerOf(got: Got): { reply: Rec } | { status: number; code?: string; detail: string } {
+    const { status, body } = got;
+    if (status === 200) {
       let reply: Rec | undefined;
       try { reply = this.o.sk.cid.decode(body) as Rec; } catch { /* below */ }
       if (reply && typeof reply === "object" && typeof reply.ok === "boolean") return { reply };
       return { status, detail: "the validator's answer has no ok" };
     }
     let p: { code?: unknown; description?: unknown } | undefined;
-    try { p = body ? JSON.parse(new TextDecoder().decode(body)) as typeof p : undefined; } catch { /* not JSON */ }
+    try { p = JSON.parse(new TextDecoder().decode(body)) as typeof p; } catch { /* not JSON */ }
     const code = typeof p?.code === "string" ? p.code : undefined;
     return { status, ...(code ? { code } : {}), detail: `the validator's host: ${status}${code ? ` ${code}` : ""}${typeof p?.description === "string" ? `: ${p.description}` : ""}` };
   }
 
-  /** The validator's outcome for the request with `nonce` (GET <OUTCOME_PATH>?nonce=<hex>, unsigned, on the same node). */
-  private async outcome(tokenId: string, peerId: string, local: boolean, nonce: Uint8Array, signal?: AbortSignal): Promise<{ reply: Rec } | { unknown: true } | { unreachable: string }> {
-    const path = local ? OUTCOME_PATH : `/@${tokenId}${OUTCOME_PATH}`;
-    const read = this.o.sk.cid.encode({ kind: "request", payload: this.o.sk.raw.requestPayload("GET", path, undefined, { query: `?nonce=${hex(nonce)}` }) }).bytes;
-    let frame: Uint8Array;
-    try { frame = await this.frame(tokenId, peerId, local, read, signal); } catch (e) { return { unreachable: (e as Error).message }; }
-    const a = this.answerOf(frame);
+  /** The validator's outcome for the swap with `id` (GET /@<tokenId>/amm/validator/outcome?swap=<hex>, plain HTTP, the same node). */
+  private async outcome(tokenId: string, peerId: string, local: boolean, id: Uint8Array, signal?: AbortSignal): Promise<{ reply: Rec } | { unknown: true } | { unreachable: string }> {
+    let got: Got;
+    try { got = await this.http(tokenId, peerId, local, { method: "GET", path: `/@${tokenId}${OUTCOME_PATH}?swap=${hex(id)}`, headers: {} }, signal); } catch (e) { return { unreachable: errText(e) }; }
+    const a = this.answerOf(got);
     if ("reply" in a) return a;
     if (a.status === 404) return { unknown: true };
     return { unreachable: a.detail };
-  }
-
-  /** A frame to this node's own validator: the node's inbound frame (Router.p2pInbound), as any peer's frame. */
-  private async localFrame(tokenId: string, peerId: string, request: Uint8Array): Promise<Uint8Array> {
-    const a = await this.r.p2pInbound(tokenId, { transport: "libp2p", protocol: this.o.sk.p2p.REQUEST_PROTOCOL, from: Uint8Array.from(Utils.fromBase58(peerId)), body: request });
-    if (!a.body) throw new Error(`this node's validator answered no frame (${a.verdict}${a.reason ? `: ${a.reason}` : ""})`);
-    return a.body;
   }
 
   /**
