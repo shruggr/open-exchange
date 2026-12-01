@@ -343,11 +343,14 @@ else process.stdout.write("  (zero config skipped: it dials the real testnet; OX
  * and the router's idle → the test op `idle`; rootRequest → the test op `local` with a request the test signs with the
  * home's key file; an instance's tip and grants, host.db → the files, read only. OX1 (milestone G5a) runs the first
  * run, the gate and the claim (the sections down to the claim) and the pages on the go target. OX2 (the exchange)
- * adds A's deploy and its enable, then — past the pools, history and relay sections (OX3's and OX4's: not run on
- * the go target yet) — disable / enable again, one token's terms, the paid enable, discovery on / off and the
+ * adds A's deploy and its enable, then — past the relay sections (OX3's: not run on the go target yet) — disable /
+ * enable again, one token's terms, the paid enable, discovery on / off and the
  * restarts' reconcile; an instance's chain tip and route table → the test ops chain-tip and routes, its heads and
  * blocks → its store file read only. The swap pages' upgrade (a bumped packaged app) is not reached: it needs the
- * packaged app read from a directory (OX_SWAP_APP_DIR), which waits on skein's host-go. The rest is OX3-OX5's.
+ * packaged app read from a directory (OX_SWAP_APP_DIR), which waits on skein's host-go. OX4 (the reads) runs swap's
+ * reads before any token and the pools, stats and history sections (A's pools, history B and its feeds, B's token-change
+ * lineage on a second binary); the folds → the test op folds-ensure, the analytics store → the TypeScript Analytics
+ * over the binary's analytics.sqlite, an instance's event index → GET /@<h>/events/<name>. The rest is OX3-OX5's.
  */
 const GO = (process.env.OX_ACCEPT_HOST ?? "node") === "go";
 if (!["node", "go"].includes(process.env.OX_ACCEPT_HOST ?? "node")) throw new Error(`OX_ACCEPT_HOST is node (default) or go, not ${process.env.OX_ACCEPT_HOST}`);
@@ -457,13 +460,31 @@ function goHosts(bin: string): Hosts {
         },
         store: { get: async (c: never) => await viewOf(h, async (v) => await v.store.get(c)) },
       });
-      const router = { settled: idle, hydrate: async (h: string) => ({ kernel: kernelOf(h) }) };
-      return { host: { router }, exchange, db, stop: async () => { await r.stop(); db.close(); } } as unknown as Running;
+      // OX4: the reads' reaches — the folds (the test op folds-ensure), the analytics store (the TypeScript Analytics over
+      // the binary's analytics.sqlite: the same schema), an instance's event index (GET /@<h>/events/<name>, its
+      // records' DAG-JSON kept exact).
+      let an: Analytics | undefined;
+      const pools = {
+        folds: { ensure: async (id: string) => { await op({ op: "folds-ensure", tokenId: id }); } },
+        get store() { return an ??= new Analytics(join(home, "analytics.sqlite")); },
+      };
+      const port = Number(/^SKEIN_ROUTER_PORT=(\d+)$/m.exec(readFileSync(join(home, "host.env"), "utf8"))?.[1]);
+      const events = {
+        read: async (h: string, q: { name: string }) => {
+          const res = await fetch(`http://127.0.0.1:${port}/@${h}/events/${q.name.split("/").map(encodeURIComponent).join("/")}`);
+          if (res.status !== 200) throw new Error(`GET /@${h}/events/${q.name}: ${res.status}`);
+          const big = (_k: string, v: unknown, c?: { source?: string }) => typeof v === "number" && !Number.isSafeInteger(v) && c?.source && /^-?\d+$/.test(c.source) ? BigInt(c.source) : v;
+          const raw = (_k: string, v: unknown) => typeof v === "bigint" ? (JSON as unknown as { rawJSON(t: string): unknown }).rawJSON(v.toString()) : v;
+          return (JSON.parse(await res.text(), big) as Array<{ id: string; event: string; record: unknown }>).map((d) => ({ id: d.id, event: d.event, data: JSON.stringify(d.record, raw) }));
+        },
+      };
+      const router = { settled: idle, hydrate: async (h: string) => ({ kernel: kernelOf(h) }), events };
+      return { host: { router }, exchange, pools, db, stop: async () => { await r.stop(); db.close(); an?.close(); } } as unknown as Running;
     },
   };
 }
 const hosts: Hosts = GO ? goHosts(OX_BIN) : { firstRun, main, startExchange };
-if (GO) process.stdout.write(`  (the go target: ${OX_BIN}; milestone G5a's sections — the first run, the gate, the claim, the pages — and OX2's: the enable, disable, terms, the paid enable, discovery, the restarts)\n`);
+if (GO) process.stdout.write(`  (the go target: ${OX_BIN}; milestone G5a's sections — the first run, the gate, the claim, the pages — OX2's: the enable, disable, terms, the paid enable, discovery, the restarts — and OX4's: the reads, pools, stats, history)\n`);
 
 // ---------------------------------------------------------------- the host
 const home = mkdtempSync(join(tmpdir(), "ox-accept-"));
@@ -746,9 +767,6 @@ try {
   const liveL = await until("ls_amm_A-live", async () => { const v = await getJson(`/@${A}/amm/.live/${ammA}-live`) as unknown[] | undefined; return v?.length ? v : undefined; }, 60_000);
   check(!!liveL, `beats on ls_amm_<A>-live (${liveL?.length ?? 0})`);
 
-  // The go target (OX2): the pools, history and relay sections below are OX3's and OX4's — not run on it yet.
-  if (GO) process.stdout.write("  (the go target: the pools, history and relay sections are OX3's and OX4's: not run)\n");
-  if (!GO) {
   // ------------------------------------------------ pools (0.11.0): the host's GET /@<A>/amm/pools and /amm/pools
   // Three deploy pools of A: P0 under A's own identity (beating on tm_color_<A>-live), commission 25 — listed;
   // P1 under a stranger's identity (not beating) — absent; P2 under A's identity, commission 1 < the market's
@@ -991,10 +1009,10 @@ try {
     const get2 = async (path: string) => { const r = await fetch(`${R2}${path}`); return r.status === 200 ? await r.json() as unknown : undefined; };
     let y: Running | undefined;
     try {
-      const fr2 = await firstRun(sk, env2, { imagesDir });
+      const fr2 = await hosts.firstRun(sk, env2, { imagesDir });
       check(!fr2.failed, `second host: the first run (${fr2.made.join("; ")})`);
       if (ROCKS) await sleep(1500);
-      y = await startExchange(sk, settings(sk, env2, { imagesDir }), { imagesDir });
+      y = await hosts.startExchange(sk, settings(sk, env2, { imagesDir }), { imagesDir });
       await y.exchange.idle();
       await until("the second host's chain at the fixtures' roots", async () => { const t = await (await y!.host.router.hydrate(SWAP)).kernel.chainTip(); return t && t.height >= topH ? t : undefined; });
       await (await claimedAt(y, R2)).configure({ fn: "enable", args: { tokenId: B, beef: Uint8Array.from(ftx.get("token_deploy")!.toAtomicBEEF()) } });
@@ -1031,6 +1049,10 @@ try {
     }
   }
 
+  // The go target (OX2, OX4): the pools, stats and history sections above run on it (OX4); the relay sections below are
+  // OX3's — not run on it yet.
+  if (GO) process.stdout.write("  (the go target: the relay sections are OX3's: not run)\n");
+  if (!GO) {
   // ------------------------------------------------ the host is the relay (0.17.0; skein-amm 0.44.0): one swap in flight per pool
   // Two, then three, swaps on ONE pool output, relayed at once through the HOST's relay (host/relay.ts `Relay.swap`,
   // what POST /@<B>/amm/swap runs; the validator this node: Router.dispatch) before either is admitted: the validator
@@ -1869,7 +1891,7 @@ try {
     check(r2.status === 200 && (r2.body[tmZ]?.outputsToAdmit ?? []).includes(0) && rNow?.[0]?.record?.status === "mined", `R recorded rejected, then submitted with its proof: admitted (${r2.status} ${JSON.stringify(r2.body)}; chain/tx ${JSON.stringify(rNow?.[0]?.record?.status)})`);
     }
   }
-  } // the go target: the pools, history and relay sections end here (OX3's and OX4's)
+  } // the go target: the relay sections end here (OX3's)
 
   // ------------------------------------------------ disable, enable again
   await send({ fn: "disable", args: { tokenId: A } });
@@ -2142,7 +2164,7 @@ try {
   check(lines.filter((l) => /swap: pages updated to/.test(l)).length === n0 + 1 && await ver() === swapAppVersion(), `restart with the package's own app again: installed back (${await ver()})`);
   rmSync(dirname(pkgDir), { recursive: true, force: true });
 } catch (e) {
-  if (e instanceof GoTargetDone) process.stdout.write("  (the go target: ends before the swap pages' upgrade — OX_SWAP_APP_DIR waits on skein's host-go; the pools, history and relay sections are OX3's and OX4's)\n");
+  if (e instanceof GoTargetDone) process.stdout.write("  (the go target: ends before the swap pages' upgrade — OX_SWAP_APP_DIR waits on skein's host-go; the relay sections are OX3's)\n");
   else check(false, `threw: ${(e as Error).stack}`);
 } finally {
   await x?.stop().catch(() => {});
