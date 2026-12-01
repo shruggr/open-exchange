@@ -31,11 +31,13 @@ import (
 
 	"github.com/shruggr/skein/host-go/compose"
 	"github.com/shruggr/skein/host-go/control"
+	"github.com/shruggr/skein/host-go/front"
 	"github.com/shruggr/skein/host-go/kernelwasm"
 
 	"github.com/shruggr/open-exchange/host-go/embedded"
 	"github.com/shruggr/open-exchange/host-go/exchange"
 	"github.com/shruggr/open-exchange/host-go/firstrun"
+	"github.com/shruggr/open-exchange/host-go/relay"
 	"github.com/shruggr/open-exchange/host-go/testops"
 )
 
@@ -188,9 +190,13 @@ func startExchange(vars map[string]string, given env) (*running, error) {
 		given.out("open-exchange: " + n)
 	}
 	var ops control.Ops
+	var appRead front.AppRead
 	cfg.Images = embedded.Resolver()
 	cfg.TopicResolver = colorTopic
 	cfg.Ops = func(op string, line map[string]any) (any, error) { return ops(op, line) }
+	cfg.AppRead = func(ctx context.Context, handle, route string, u *front.URL, req front.Request) (*front.Response, error) {
+		return appRead(ctx, handle, route, u, req)
+	}
 	cfg.Log = func(source, line string) { given.out("[" + source + "] " + line) }
 	h, err := compose.Open(cfg)
 	if err != nil {
@@ -199,6 +205,7 @@ func startExchange(vars map[string]string, given env) (*running, error) {
 	log := func(l string) { given.out("[open-exchange] " + l) }
 	x := exchange.New(exchange.Options{Host: h, HostKey: identity, HostWallet: wallet, Log: log, SwapAppVersion: app.Checked.Version()})
 	ops = testops.Ops(h, x)
+	appRead = relay.New(relay.Compose{H: h}, log).Route // AppRead = relay.Route then pools.AppRead (cli.ts:98-100; pools: OX4)
 	if err := h.Serve(context.Background()); err != nil {
 		h.Close()
 		return nil, err

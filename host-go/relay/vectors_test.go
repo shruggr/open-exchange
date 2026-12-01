@@ -59,7 +59,7 @@ type vScenario struct {
 }
 
 type vectors struct {
-	TokenKey string `json:"tokenKey"`
+	TokenKey string                      `json:"tokenKey"`
 	SwapID   []struct{ Swap, ID string } `json:"swapId"`
 	Calls    []struct {
 		Name, Script string
@@ -190,4 +190,3 @@ func TestVectorsScripts(t *testing.T) {
 		}
 	}
 }
-
