@@ -20,7 +20,7 @@
 //   pools, stats, history (B from skein-amm's fixtures: feeds, /pools/at, /pools/history, /trades, /candles, /stats,
 //                          /amm/positions, /amm/spends, holders), B's token-change lineage on a second host — host reads,
 //                          unchanged
-//   the host's relay     → the validator on the race host's own node (p2pInbound on /skein/request/1.0.0): a commission to
+//   the host's relay     → the validator on the race host's own node (Router.dispatch: the same handler): a commission to
 //                          another key refused, nothing relayed; 2 and 3 swaps at once → one accepted, the rest
 //                          pool_spent; its hop, its fees filed in B's wallet; a request closed mid-call cancelled
 //   the cross-host race  → (M4; OX_ACCEPT_CROSS=off skips it) see below
@@ -48,7 +48,7 @@ import { DISCOVERY, SWAP } from "../../host/exchange.ts";
 import { IMAGES_DIR, load, OX_ROOT, skein, SWAP_APP_DIR, swapAppVersion } from "../../host/skein.ts";
 import { firstRun, main, settings, startExchange, type Env, type Running } from "../../host/cli.ts";
 import { changeBps, mergeStats, poolState } from "../../host/pools.ts";
-import { commissionPkhFor, nonceOf } from "../../host/relay.ts";
+import { commissionPkhFor, swapIdOf } from "../../host/relay.ts";
 import { instanceStats } from "../../host/folds/stats.ts";
 import { Analytics } from "../../host/analytics.ts";
 import type { Hop } from "../../host/folds/hop.ts";
@@ -797,7 +797,7 @@ try {
 
   // ------------------------------------------------ the host is the relay (0.17.0; skein-amm 0.44.0): one swap in flight per pool
   // Two, then three, swaps on ONE pool output, relayed at once through the HOST's relay (host/relay.ts `Relay.swap`,
-  // what POST /@<B>/amm/swap runs; the validator this node: its inbound frame) before either is admitted: the validator
+  // what POST /@<B>/amm/swap runs; the validator this node: Router.dispatch) before either is admitted: the validator
   // signs one; the others wait for it to settle and are answered pool_spent with the new state; the pools route lists
   // the new outpoint, the trade row exists. A swap whose commission pays another key: refused by the host, NOTHING in
   // B's log. Then (cross) the same race through ANOTHER host's relay (a host of its own key, bootstrapped to the
@@ -979,7 +979,7 @@ try {
             const t = await legOn(fundTx, fundVout);
             const pool = `${poolTx.id("hex")}_0`;
             const funding = amm.fundingBeef(wallet, fundTx.id("hex"), [fundTx.id("hex")], { poolTxid: poolTx.id("hex"), admitted: amm.topicAdmitted(assetHex, poolTx.id("hex")) }) as number[];
-            // The signed request's body as the relay writes it (dag-cbor {funding, swap, pool}).
+            // The request's body as the relay writes it (dag-cbor {funding, swap, pool}; unsigned).
             const req = sk.cid.encode({ funding: Uint8Array.from(funding), swap: Uint8Array.from(t.toBinary()), pool }).bytes.length;
             const got = await postLeg(funding, t, pool);
             const signed = bytesOf(got.tx), beef = bytesOf(got.beef);
@@ -1245,15 +1245,17 @@ try {
   // Each case on a fresh pair of hosts (the fixtures give one pool lineage to spend): the VALIDATOR's host V (the
   // fixtures' validator identity, terms set) and a RELAYING host H of its own key (market only), each claimed by the
   // admin's wallet, B enabled, the fixtures `fx` in both overlays; H dials V's node by its address (no bootstrap).
-  //   the lost answer, delivered (Q4): the answer frame dropped after V took the request → H reads V's outcome
-  //     (/amm/validator/outcome?nonce=): 200, the page answered from it, NOTHING sent again;
-  //   the lost answer, never delivered: the request frame dropped before V got it → the read says 404 → the SAME
-  //     signed request sent once more → accepted;
+  // H's calls to V are real HTTP over the direct connection (P2PHost.fetch on /http/1.1, skein next a1894c8); the swap
+  // request is unsigned (David 2026-11-30) and its outcome read by the swap's id.
+  //   the lost answer, delivered (Q4): the answer dropped after V took the request → H reads V's outcome
+  //     (/amm/validator/outcome?swap=<the swap's id>): 200, the page answered from it, NOTHING sent again;
+  //   the lost answer, never delivered: the request dropped before V got it → the read says 404 → the SAME
+  //     request sent once more → accepted;
   //   E1 (research-beef-walk-callers 1.1): a staged token transaction S the validator never saw (the taker's transfer of
   //     its tokens to itself), raw in the funding BEEF of a tokens-in swap → recorded at V's door (swapCheck → validate),
   //     judged by V's intake walk (admitted), the swap accepted; H's overlay takes it in at /amm/sync too.
   async function crossCases(): Promise<void> {
-    const exchangeHost = async (tag: string, keyHex: string, o: { terms?: boolean; fx: string[] }) => {
+    const exchangeHost = async (tag: string, keyHex: string, o: { terms?: boolean; fx: string[]; multi?: boolean }) => {
       const home5 = mkdtempSync(join(tmpdir(), `ox-accept-${tag}-`));
       writeFileSync(join(home5, "key"), `${keyHex}\n`, { mode: 0o600 });
       const port5 = await freePort(), hostPort5 = await freePort(), p2p5 = await freePort();
@@ -1277,10 +1279,18 @@ try {
       await a.configure({ fn: "enable", args: { tokenId: B, beef: Uint8Array.from(ftx.get("token_deploy")!.toAtomicBEEF()) } });
       const up = await until(`/@B/amm/token on ${tag}`, async () => (await fetch(`${R5}/@${B}/amm/token`)).status === 200 ? true : undefined, 60_000);
       await run.exchange.idle();
+      if (o.multi) {
+        // Several instances on the host's one node: A enabled beside B, and discovery on.
+        await a.configure({ fn: "enable", args: { tokenId: A, beef: Uint8Array.from(dA.toAtomicBEEF()) } });
+        await a.configure({ fn: "discovery", args: { on: true } });
+        await until(`/@A/amm/token on ${tag}`, async () => (await fetch(`${R5}/@${A}/amm/token`)).status === 200 ? true : undefined, 60_000);
+        await until(`discovery on ${tag}`, async () => (await fetch(`${R5}/@${DISCOVERY}/1color/tokens`)).status === 200 ? true : undefined, 60_000);
+        await run.exchange.idle();
+      }
       const sts: number[] = [];
       for (const n of o.fx) sts.push((await fetch(`${R5}/submit`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-topics": JSON.stringify([tmB]) }, body: Uint8Array.from(ftx.get(n)!.toBEEF()) })).status);
       check(!fr5.failed && !!up && sts.every((x) => x === 200), `${tag}: its own host (first run, claimed, B enabled${o.terms ? " with terms" : ", market only"}), ${o.fx.join(" + ")} in its overlay (${sts.join(", ")})`);
-      return { run, R: R5, home: home5, p2pPort: p2p5 };
+      return { run, R: R5, home: home5, p2pPort: p2p5, env: env5 };
     };
     /** V (the validator) and H (the relaying host), H dialled to V's node by its address. */
     const pair = async (tag: string, fx: string[], o: { dialLater?: boolean } = {}) => {
@@ -1336,24 +1346,26 @@ try {
       const res = await fetch(`${origin}/@${B}/amm/swap`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ funding: b64(funding), swap: b64(t.toBinary()), pool, validator: b64(Buffer.from(SHARED, "hex")), peerId }) });
       return { status: res.status, ...(await res.json().catch(() => ({})) as Reply) };
     };
-    /** The relaying host's calls to the validator, recorded (method, path, bytes); the first swap request's frame dropped `drop`: after V took it (its answer lost) or before (V never got it). */
+    /** The relaying host's HTTP calls to the validator (P2PHost.fetch), recorded (method, path, query, body bytes); the first swap request dropped `drop`: after V answered it (its answer lost) or before it was sent (V never got it). */
     const tap = (p2p: NonNullable<Running["host"]["router"]["p2p"]>, drop?: "after" | "before") => {
-      const real = p2p.call.bind(p2p);
-      const frames: Array<{ method: string; path: string; hex: string }> = [];
+      const real = p2p.fetch.bind(p2p);
+      const frames: Array<{ method: string; path: string; query: string; topics?: string; hex: string }> = [];
       let pending: "after" | "before" | undefined = drop;
-      p2p.call = (async (h: string, peer: string, proto: string, body: Uint8Array, o?: { signal?: AbortSignal }) => {
-        const rec = sk.cid.decode(body) as { payload?: { method?: string; path?: string } };
-        const f = { method: String(rec.payload?.method), path: String(rec.payload?.path), hex: Buffer.from(body).toString("hex") };
+      p2p.fetch = (async (h: string, peer: string, url: string | URL, init: { method?: string; headers?: Record<string, string>; body?: unknown } = {}) => {
+        const u = new URL(String(url), "http://x");
+        const body = init.body instanceof Uint8Array ? init.body : new Uint8Array();
+        const f = { method: String(init.method ?? "GET"), path: u.pathname, query: u.search, ...(init.headers?.["x-topics"] ? { topics: init.headers["x-topics"] } : {}), hex: Buffer.from(body).toString("hex") };
         frames.push(f);
         if (pending && f.path.endsWith("/amm/validator/swap")) {
           const mode = pending;
           pending = undefined;
-          if (mode === "before") throw new Error("the write failed: the request frame dropped by the test (the validator never got it)");
-          await real(h, peer, proto, body, o);
-          throw new Error("the stream closed without an answer: the answer frame dropped by the test");
+          if (mode === "before") throw new Error("the write failed: the request dropped by the test (the validator never got it)");
+          const r = await real(h, peer, url, init as never);
+          await r.arrayBuffer();
+          throw new Error("the connection closed without an answer: the answer dropped by the test");
         }
-        return await real(h, peer, proto, body, o);
-      }) as typeof p2p.call;
+        return await real(h, peer, url, init as never);
+      }) as typeof p2p.fetch;
       return frames;
     };
     const facts = async (origin: string, name: string) => await (await fetch(`${origin}/@${B}/events/${name}`)).json().catch(() => []) as Array<{ record?: Record<string, unknown> }>;
@@ -1365,20 +1377,20 @@ try {
       try {
         const frames = tap(p.h.run.host.router.p2p!, drop);
         const t = await rebuilt(buy, pd, [{ tx: fund, vout: 1 }], p.relayId);
-        const nonce = Buffer.from(nonceOf(Array.from(t.toBinary()))).toString("hex");
+        const id = Buffer.from(swapIdOf(Array.from(t.toBinary()))).toString("hex");
         const t0 = Date.now();
         const got = await relayVia(p.h.R, Array.from(fund.toAtomicBEEF()), t, `${pd.id("hex")}_0`, p.peerId);
         const ms = Date.now() - t0;
         const swaps = frames.filter((f) => f.method === "POST" && f.path === `/@${B}/amm/validator/swap`);
-        const reads = frames.filter((f) => f.method === "GET" && f.path === `/@${B}/amm/validator/outcome`);
-        const outcomes = await facts(p.v.R, `amm/swap/${nonce}`);
+        const reads = frames.filter((f) => f.method === "GET" && f.path === `/@${B}/amm/validator/outcome` && f.query === `?swap=${id}`);
+        const outcomes = await facts(p.v.R, `amm/swap/${id}`);
         const row = got.txid ? await (await fetch(`${p.h.R}/@${B}/amm/trades?txid=${got.txid}`)).json().catch(() => undefined) as { poolId?: string } | undefined : undefined;
         if (drop === "after") {
           check(got.status === 200 && got.ok === true && swaps.length === 1 && reads.length === 1 && outcomes.length === 1 && row?.poolId === `${pd.id("hex")}_0`,
-            `M4 lost answer (delivered): the answer frame dropped after the validator took the request → the relay READ its outcome (200) and answered the page from it, nothing sent again (${ms} ms; ${got.ok ? `accepted ${String(got.txid).slice(0, 8)}…` : `${got.reason}: ${got.detail}`}; frames: ${swaps.length} request, ${reads.length} read; the validator's amm/swap/<nonce> facts ${outcomes.length}; the relaying host's trade row ${row ? "there" : "missing"})`);
+            `M4 lost answer (delivered, real HTTP): the answer dropped after the validator took the unsigned request → the relay READ its outcome by the swap's id (200) and answered the page from it, nothing sent again (${ms} ms; ${got.ok ? `accepted ${String(got.txid).slice(0, 8)}…` : `${got.reason}: ${got.detail}`}; HTTP: ${swaps.length} request, ${reads.length} read ?swap=${id.slice(0, 8)}…; the validator's amm/swap/<id> facts ${outcomes.length}; the relaying host's trade row ${row ? "there" : "missing"})`);
         } else {
           check(got.status === 200 && got.ok === true && swaps.length === 2 && swaps[0]!.hex === swaps[1]!.hex && reads.length === 1 && outcomes.length === 1 && row?.poolId === `${pd.id("hex")}_0`,
-            `M4 lost answer (never delivered): the request frame dropped before the validator got it → the outcome read said 404 → the SAME signed request sent once more → accepted (${ms} ms; ${got.ok ? `accepted ${String(got.txid).slice(0, 8)}…` : `${got.reason}: ${got.detail}`}; frames: ${swaps.length} requests ${swaps.length === 2 && swaps[0]!.hex === swaps[1]!.hex ? "byte-identical" : "DIFFERENT"}, ${reads.length} read; the validator's amm/swap/<nonce> facts ${outcomes.length})`);
+            `M4 lost answer (never delivered, real HTTP): the request dropped before the validator got it → the outcome read said 404 → the SAME request sent once more → accepted (${ms} ms; ${got.ok ? `accepted ${String(got.txid).slice(0, 8)}…` : `${got.reason}: ${got.detail}`}; HTTP: ${swaps.length} requests ${swaps.length === 2 && swaps[0]!.hex === swaps[1]!.hex ? "byte-identical" : "DIFFERENT"}, ${reads.length} read; the validator's amm/swap/<id> facts ${outcomes.length})`);
         }
       } finally { await stop(p); }
     }
@@ -1425,20 +1437,20 @@ try {
         const t = await rebuilt(sell, buy, [{ tx: S, vout: 0 }, { tx: fund, vout: 2 }], p.relayId);
         const got = await relayVia(p.h.R, Array.from(S.toAtomicBEEF()), t, `${buy.id("hex")}_0`, p.peerId);
         const kinds = frames.map((f) => `${f.method} ${f.path.replace(`/@${B}`, "")}`);
-        const submits = kinds.filter((k) => k === "POST /amm/submit").length, swaps = kinds.filter((k) => k === "POST /amm/validator/swap").length;
+        const submits = kinds.filter((k) => k === "POST /submit").length, swaps = kinds.filter((k) => k === "POST /amm/validator/swap").length;
         const vS = await verdictAt(p.v.R, sId);
         if (mode === "delivered") {
           check(before.v === undefined && before.chain === 0, `E1: S unknown at the validator before the swap (no topic fact, no chain/tx)`);
-          const iSub = kinds.indexOf("POST /amm/submit"), iSwap = kinds.indexOf("POST /amm/validator/swap");
+          const iSub = kinds.indexOf("POST /submit"), iSwap = kinds.indexOf("POST /amm/validator/swap");
           const vSwap = got.txid ? await verdictAt(p.v.R, got.txid) : undefined;
-          check(got.status === 200 && got.ok === true && submits === 1 && iSub >= 0 && iSub < iSwap && vS === "admitted" && vSwap === "admitted",
-            `M4 E1: the relay found the validator's overlay did not hold S, submitted it to /@<B>/amm/submit (admitted there: ${JSON.stringify(vS ?? null)}), THEN sent the swap — accepted and admitted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`}; frames ${kinds.join(" → ")})`);
+          check(got.status === 200 && got.ok === true && submits === 1 && iSub >= 0 && iSub < iSwap && frames[iSub]!.topics === tmB && vS === "admitted" && vSwap === "admitted",
+            `M4 E1: the relay found the validator's overlay did not hold S, submitted it to the validator host's /submit with X-Topics tm_color_<B> over the direct connection (admitted there: ${JSON.stringify(vS ?? null)}), THEN sent the swap — accepted and admitted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`}; HTTP ${kinds.join(" → ")})`);
         } else if (mode === "refused") {
           check(got.status === 200 && got.ok === false && got.reason === "staged_refused" && String(got.detail).includes(sId) && swaps === 0 && submits === 1,
-            `M4 E1 refused: the validator's overlay refused the staged S (a double spend there) → NO swap request sent; the taker told why (${got.reason}: ${String(got.detail).slice(0, 220)}; frames ${kinds.join(" → ")})`);
+            `M4 E1 refused: the validator's overlay refused the staged S (a double spend there) → NO swap request sent; the taker told why (${got.reason}: ${String(got.detail).slice(0, 220)}; HTTP ${kinds.join(" → ")})`);
         } else {
           check(got.status === 200 && got.ok === true && submits === 0 && swaps === 1,
-            `M4 E1 held: the validator's overlay held S already → nothing submitted, the swap sent and accepted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`}; frames ${kinds.join(" → ")})`);
+            `M4 E1 held: the validator's overlay held S already → nothing submitted, the swap sent and accepted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`}; HTTP ${kinds.join(" → ")})`);
         }
       } finally { await stop(p); }
     };
@@ -1457,6 +1469,73 @@ try {
         check(sub.status === 200 && (await verdictAt(v.R, S.id("hex"))) === "admitted" && got.ok === true,
           `same node: the staged S submitted to this host first (the page's own submission) is admitted before the swap; the tokens-in swap relayed to this node's validator accepted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`})`);
       } finally { await v.run.stop().catch(() => {}); if (!process.env.KEEP) rmSync(v.home, { recursive: true, force: true }); }
+    }
+
+    // ---- several instances on each node (skein next a1894c8; verify-sync-routing-2026-11-30: a node carrying two
+    // instances answered every sync request 404 "name one" until sync became ordinary HTTP with X-Topics): two hosts,
+    // EACH carrying tokens B and A and an enabled discovery on its one node; a transfer of B admitted on host 1 arrives
+    // on host 2 by the live sync (announce → fetch), and another one admitted while host 2 is stopped arrives by the
+    // reconcile after host 2's restart (the peers it remembered asked at once: locator, tail, fetch).
+    {
+      const h1 = await exchangeHost("multi-1", "71".repeat(32), { fx: ["pool_deploy"], multi: true });
+      let h2 = await exchangeHost("multi-2", "72".repeat(32), { fx: ["pool_deploy"], multi: true });
+      const homes = [h1.home, h2.home];
+      try {
+        const on1 = h1.run.host.router.p2p!.handlesOn(B).sort(), on2 = h2.run.host.router.p2p!.handlesOn(B).sort();
+        const want = [A, B, DISCOVERY].sort();
+        check(JSON.stringify(on1) === JSON.stringify(want) && JSON.stringify(on2) === JSON.stringify(want),
+          `several instances: each host's one node carries B, A and discovery (host 1 ${JSON.stringify(on1.map((x) => x.slice(0, 8)))}, host 2 ${JSON.stringify(on2.map((x) => x.slice(0, 8)))})`);
+        const peer1 = h1.run.host.router.p2p!.peerId(B);
+        /** Host 2's sync requests (P2PHost.fetch to host 1's node): method, path, X-Topics, status. */
+        const syncTap = (run: Running) => {
+          const p2p = run.host.router.p2p!;
+          const real = p2p.fetch.bind(p2p);
+          const seen: string[] = [];
+          p2p.fetch = (async (h: string, peer: string, url: string | URL, init: { method?: string; headers?: Record<string, string> } = {}) => {
+            const u = new URL(String(url), "http://x");
+            try {
+              const r = await real(h, peer, url, init as never);
+              seen.push(`${init.method ?? "GET"} ${u.pathname} x-topics=${init.headers?.["x-topics"] ?? "-"} → ${r.status}`);
+              return r;
+            } catch (e) { seen.push(`${init.method ?? "GET"} ${u.pathname} → ${(e as Error).message}`); throw e; }
+          }) as typeof p2p.fetch;
+          return seen;
+        };
+        const dial2 = async () => await h2.run.host.router.p2p!.connect(B, peer1, [`/ip4/127.0.0.1/tcp/${h1.p2pPort}/p2p/${peer1}`]).then(() => "connected", (e: Error) => e.message);
+        let seen = syncTap(h2.run);
+        const d = await dial2();
+        // The gossip mesh between the two nodes on B's topics (the announcement's carrier).
+        const meshed = await until("host 1 sees host 2 on B's topic", async () => h1.run.host.router.p2p!.subscribers(B, tmB).includes(h2.run.host.router.p2p!.peerId(B)) || h1.run.host.router.p2p!.subscribers(B, `${tmB}-live`).includes(h2.run.host.router.p2p!.peerId(B)) ? true : undefined, 30_000);
+        await sleep(2_000);
+        // Live: S (the taker's tokens of pool_deploy:1, moved to itself) submitted to host 1 only.
+        const S = await staged();
+        const sub = await submitTo(h1.R, S);
+        const live = await until("S on host 2 by the live sync", async () => (await verdictAt(h2.R, S.id("hex"))) === "admitted" ? true : undefined, 60_000);
+        const liveSync = seen.filter((l) => l.includes("/amm/syncFrame"));
+        check(d === "connected" && !!meshed && sub.status === 200 && !!live && liveSync.length > 0 && liveSync.every((l) => l.includes(`x-topics=${tmB}`) && l.endsWith("→ 200")),
+          `several instances, LIVE sync: a transfer of B (${S.id("hex").slice(0, 8)}…) admitted on host 1 arrived on host 2 (admitted) — host 2's sync requests over the direct connection: ${[...new Set(liveSync)].join("; ").replaceAll(B, "<B>")}`);
+        // Host 2 remembers host 1 as a peer of B's topic (its beat kept) before it stops.
+        const remembered = await until("host 2 remembers host 1 on B's topic", async () => h2.run.db.topicPeers(B, tmB).some((r) => r.peer === peer1) ? true : undefined, 300_000);
+        check(!!remembered, "several instances: host 2 holds host 1 as a peer of B's topic (a beat of it kept)");
+        // Reconcile: host 2 stopped; host 1 admits the fixture's swap (pool_deploy:0 spent); host 2 started again.
+        await h2.run.stop();
+        const buyTx = ftx.get("swap_bsv_in")!;
+        const sub2 = await fetch(`${h1.R}/submit`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-topics": JSON.stringify([tmB]) }, body: Uint8Array.from(buyTx.toBEEF()) });
+        check(sub2.status === 200 && (await verdictAt(h1.R, buyTx.id("hex"))) === "admitted", `several instances: while host 2 is stopped, host 1 admits ${buyTx.id("hex").slice(0, 8)}… (${sub2.status})`);
+        const t0 = Date.now();
+        const run2 = await startExchange(sk, settings(sk, h2.env, { imagesDir }), { imagesDir });
+        h2 = { ...h2, run: run2 };
+        seen = syncTap(run2);
+        await run2.exchange.idle();
+        const recon = await until("the swap on host 2 by the reconcile after its restart", async () => (await verdictAt(h2.R, buyTx.id("hex"))) === "admitted" ? true : undefined, 300_000);
+        const reconSync = seen.filter((l) => l.includes("/amm/syncFrame"));
+        const on2b = run2.host.router.p2p!.handlesOn(B).sort();
+        check(!!recon && JSON.stringify(on2b) === JSON.stringify(want) && reconSync.length > 0 && reconSync.every((l) => l.includes(`x-topics=${tmB}`) && l.endsWith("→ 200")),
+          `several instances, RECONCILE after a restart: host 2 (again B, A and discovery on its node) took ${buyTx.id("hex").slice(0, 8)}… admitted on host 1 while it was stopped (${Date.now() - t0} ms; its sync requests: ${[...new Set(reconSync)].join("; ").replaceAll(B, "<B>")})`);
+      } finally {
+        for (const x of [h2.run, h1.run]) await x.stop().catch(() => {});
+        if (!process.env.KEEP) for (const hm of homes) rmSync(hm, { recursive: true, force: true });
+      }
     }
   }
 

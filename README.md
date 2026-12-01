@@ -20,8 +20,11 @@ release). What changes for a client:
 - The paid enable `POST /amm/enable` is unchanged in path and body; its 402 names the price in the
   description (`satoshisRequired <n>`), `GET /amm/defaults` has `enablePriceSats`.
 - The host's swap relay `POST /@<tokenId>/amm/swap` is unchanged for the page; to the validator it
-  sends a signed request `{funding, swap, pool}` on `/skein/request/1.0.0`, and a lost answer is
-  read back from the validator's `/amm/validator/outcome?nonce=`.
+  sends a plain, unsigned HTTP request (dag-cbor `{funding, swap, pool}` to
+  `/@<tokenId>/amm/validator/swap`) over the direct connection to the validator's node (skein's
+  real HTTP on `/http/1.1`), and a lost answer is read back from the validator's
+  `/amm/validator/outcome?swap=<the swap's id>` (the first 16 bytes of
+  sha256("amm-swap-relay" ‖ sha256(swap)), hex).
 - `/submit` is the images' own row (the chain app's check and the overlay's admission at the
   door); an undecided submission is refused at once (422), not held.
 
