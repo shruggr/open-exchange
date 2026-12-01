@@ -1,11 +1,17 @@
 package exchange
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/shruggr/open-exchange/host-go/events"
+)
 
 // Reconcile is exchange.ts reconcile, queued like the events: at start, the instance table rebuilt from swap's
-// heads. Built here: /amm/discovery (on → discovery running, else stopped) and /amm/admin (swap's claimant holds
-// amm.admin: the grant may have been lost between the claim and the reaction). The token half (/amm/tokens:
-// enabled → running and fed, disabled → stopped) is OX2's: its tokens are counted and said, not acted on.
+// heads — /amm/tokens (enabled → running, its deploy fed if it has no instance yet: the BEEF from swap's latest
+// `amm/token/<tokenId>` event, read from swap's event index; disabled → stopped), /amm/discovery (on → running,
+// else stopped) and /amm/admin (swap's claimant holds amm.admin: the grant may have been lost between the claim and
+// the reaction). Creates nothing that exists. A token-terms event is not replayed: the token instance keeps its own
+// amm/terms across restarts.
 func (x *Exchange) Reconcile() {
 	x.enqueue("reconcile", func() error {
 		row, ok := x.o.Host.Row(Swap)
@@ -28,8 +34,39 @@ func (x *Exchange) Reconcile() {
 				disabled++
 			}
 		}
-		if enabled+disabled > 0 {
-			x.say(fmt.Sprintf("reconcile: %d enabled, %d disabled tokens on swap NOT reconciled (the token instances are not in this build: OX2)", enabled, disabled))
+		for _, t := range tokens {
+			m, _ := t.(map[string]any)
+			id, _ := m["tokenId"].(string)
+			if !reTokenID.MatchString(id) {
+				continue
+			}
+			r, has := x.o.Host.Row(id)
+			switch m["status"] {
+			case "enabled":
+				if has && r.Status == "enabled" {
+					held, err := x.hasToken(id)
+					if err != nil {
+						return err
+					}
+					if held {
+						continue
+					}
+				}
+				rec := map[string]any{}
+				if ev, ok, err := events.Latest(x.o.Host.Streams, Swap, TokenEvent+id); err == nil && ok && ev["state"] == "enabled" {
+					rec = ev
+				}
+				rec["tokenId"] = id
+				if err := x.TokenEnabled(rec); err != nil {
+					x.say("reconcile " + id + ": " + err.Error())
+				}
+			case "disabled":
+				if has && r.Status == "enabled" {
+					if err := x.TokenDisabled(map[string]any{"tokenId": id}); err != nil {
+						return err
+					}
+				}
+			}
 		}
 		dv, err := x.swapRead("discovery")
 		if err != nil {

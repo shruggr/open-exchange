@@ -17,7 +17,7 @@ import (
 // RootRequest is exchange.ts rootRequest: root's request to handle's row at path — a `signed` request, signed by
 // the host's key (root on every instance it made), body dag-cbor body — handed to the instance in process
 // (host.MessageLocal). → the answer; an error on a refusal (*door.Refused) or a handler's answer of status ≥ 400.
-func (x *Exchange) RootRequest(handle, path string, body map[string]any) (machine.Answer, error) {
+func (x *Exchange) RootRequest(handle, path string, body any) (machine.Answer, error) {
 	row, ok := x.o.Host.Row(handle)
 	if !ok || row.Identity == nil || *row.Identity == "" {
 		return machine.Answer{}, fmt.Errorf("no instance %s", handle)
