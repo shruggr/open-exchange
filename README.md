@@ -5,6 +5,28 @@ The Open Exchange is a distributable application host for 1Color token swaps. It
 library, [skein-amm](https://github.com/shruggr/skein-amm): the token app, its programs and
 the page library. Open Exchange adds the host program, the `swap` app and the images.
 
+## skein next (branch `next`, plan-ox-port PX4; not released)
+
+On the `next` branch Open Exchange runs on skein next (a local `file:` dependency on a skein `next`
+worktree; its images install the apps by folder from sibling worktrees, the tarballs return at
+release). What changes for a client:
+
+- The admin's messages are requests to swap's rows, BRC-104-signed (AuthFetch), body dag-cbor:
+  `POST /amm/claim {fn: "claim"}` (any signed sender; the first wins, a later one 409) and
+  `POST /amm/configure {fn, args}` (role `amm.admin`: the claimant only — the host's key, root,
+  does NOT pass it). Answers dag-cbor `{fn, result}` or `{fn, error: {code, message}}`.
+  `enable {tokenId, beef}`'s BEEF is checked at the row's check (the chain app validates it).
+- `GET /amm/admin`, `/amm/tokens`, `/amm/defaults`, `/amm/discovery` are reads, as before.
+- The paid enable `POST /amm/enable` is unchanged in path and body; its 402 names the price in the
+  description (`satoshisRequired <n>`), `GET /amm/defaults` has `enablePriceSats`.
+- The host's swap relay `POST /@<tokenId>/amm/swap` is unchanged for the page; to the validator it
+  sends a signed request `{funding, swap, pool}` on `/skein/request/1.0.0`, and a lost answer is
+  read back from the validator's `/amm/validator/outcome?nonce=`.
+- `/submit` is the images' own row (the chain app's check and the overlay's admission at the
+  door); an undecided submission is refused at once (422), not held.
+
+The sections below describe the released line (boxes and messages).
+
 ## Run it
 
 ```

@@ -43,7 +43,7 @@ import { DISCOVERY, SWAP } from "../../host/exchange.ts";
 import { IMAGES_DIR, load, OX_ROOT, skein, SWAP_APP_DIR, swapAppVersion } from "../../host/skein.ts";
 import { firstRun, main, settings, startExchange, type Env, type Running } from "../../host/cli.ts";
 import { changeBps, mergeStats, poolState } from "../../host/pools.ts";
-import { commissionPkhFor } from "../../host/relay.ts";
+import { commissionPkhFor, nonceOf } from "../../host/relay.ts";
 import { instanceStats } from "../../host/folds/stats.ts";
 import { Analytics } from "../../host/analytics.ts";
 import type { Hop } from "../../host/folds/hop.ts";
@@ -1010,6 +1010,178 @@ try {
   await raceHost(3);
   if ((process.env.OX_ACCEPT_CROSS ?? "").toLowerCase() !== "off") await raceHost(2, true);
   await raceHost(5, false, true);
+  if ((process.env.OX_ACCEPT_CROSS ?? "").toLowerCase() !== "off") await crossCases();
+
+  // ------------------------------------------------ M4 (plan-ox-port PX4): the relay to a validator on ANOTHER node
+  // Each case on a fresh pair of hosts (the fixtures give one pool lineage to spend): the VALIDATOR's host V (the
+  // fixtures' validator identity, terms set) and a RELAYING host H of its own key (market only), each claimed by the
+  // admin's wallet, B enabled, the fixtures `fx` in both overlays; H dials V's node by its address (no bootstrap).
+  //   the lost answer, delivered (Q4): the answer frame dropped after V took the request → H reads V's outcome
+  //     (/amm/validator/outcome?nonce=): 200, the page answered from it, NOTHING sent again;
+  //   the lost answer, never delivered: the request frame dropped before V got it → the read says 404 → the SAME
+  //     signed request sent once more → accepted;
+  //   E1 (research-beef-walk-callers 1.1): a staged token transaction S the validator never saw (the taker's transfer of
+  //     its tokens to itself), raw in the funding BEEF of a tokens-in swap → recorded at V's door (swapCheck → validate),
+  //     judged by V's intake walk (admitted), the swap accepted; H's overlay takes it in at /amm/sync too.
+  async function crossCases(): Promise<void> {
+    const exchangeHost = async (tag: string, keyHex: string, o: { terms?: boolean; fx: string[] }) => {
+      const home5 = mkdtempSync(join(tmpdir(), `ox-accept-${tag}-`));
+      writeFileSync(join(home5, "key"), `${keyHex}\n`, { mode: 0o600 });
+      const port5 = await freePort(), hostPort5 = await freePort(), p2p5 = await freePort();
+      writeFileSync(join(home5, "host.env"), [
+        `SKEIN_KEY_FILE=${join(home5, "key")}`, `SKEIN_STORE_SQLITE=${join(home5, "store.sqlite")}`,
+        `SKEIN_ROOT_INSTANCE=${SWAP}`, "SKEIN_NETWORK=regtest", `SKEIN_ROUTER_PORT=${port5}`, `SKEIN_HOST_PORT=${hostPort5}`, `SKEIN_HEADERS_URL=${feedUrl}`,
+        `SKEIN_ARC_URL=${arcade.url}`, "SKEIN_ARC_TOKEN=t", `SKEIN_ARC_EVENTS_URL=${arcade.eventsUrl}`, `SKEIN_LIBP2P_LISTEN=/ip4/127.0.0.1/tcp/${p2p5}`, ...P2P_OFF,
+        ...(kernel ? [`SKEIN_KERNEL_BIN=${kernel}`] : []), "",
+      ].join("\n"));
+      const env5: Env = { vars: { HOME: process.env.HOME, PATH: process.env.PATH, SKEIN_HOME: home5 }, out: (l) => { if (process.env.VERBOSE) process.stdout.write(`  ${tag}| ${l}\n`); }, err: (l) => { process.stdout.write(`  ${tag}! ${l}\n`); } };
+      const fr5 = await firstRun(sk, env5, { imagesDir });
+      const run = await startExchange(sk, settings(sk, env5, { imagesDir }), { imagesDir });
+      await run.exchange.idle();
+      await until(`${tag}'s chain at the fixtures' roots`, async () => { const t = await (await run.host.router.hydrate(SWAP)).kernel.chainTip(); return t && t.height >= topH ? t : undefined; });
+      const R5 = `http://127.0.0.1:${port5}`;
+      const a = await claimedAt(run, R5);
+      if (o.terms) {
+        await a.configure({ fn: "defaults", args: { terms: { lpFeeBps: 30, validatorFeeBps: 5, commissionBps: 25 } } });
+        await until(`${tag}'s defaults`, async () => ((await (await fetch(`${R5}/@${SWAP}/amm/defaults`)).json()) as { terms?: unknown }).terms ? true : undefined);
+      }
+      await a.configure({ fn: "enable", args: { tokenId: B, beef: Uint8Array.from(ftx.get("token_deploy")!.toAtomicBEEF()) } });
+      const up = await until(`/@B/amm/token on ${tag}`, async () => (await fetch(`${R5}/@${B}/amm/token`)).status === 200 ? true : undefined, 60_000);
+      await run.exchange.idle();
+      const sts: number[] = [];
+      for (const n of o.fx) sts.push((await fetch(`${R5}/submit`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-topics": JSON.stringify([tmB]) }, body: Uint8Array.from(ftx.get(n)!.toBEEF()) })).status);
+      check(!fr5.failed && !!up && sts.every((x) => x === 200), `${tag}: its own host (first run, claimed, B enabled${o.terms ? " with terms" : ", market only"}), ${o.fx.join(" + ")} in its overlay (${sts.join(", ")})`);
+      return { run, R: R5, home: home5, p2pPort: p2p5 };
+    };
+    /** V (the validator) and H (the relaying host), H dialled to V's node by its address. */
+    const pair = async (tag: string, fx: string[]) => {
+      const v = await exchangeHost(`${tag}-v`, shared.toHex(), { terms: true, fx });
+      const h = await exchangeHost(`${tag}-h`, "6e".repeat(32), { fx });
+      const peerId = v.run.host.router.p2p!.peerId(B);
+      const dial = await h.run.host.router.p2p!.connect(B, peerId, [`/ip4/127.0.0.1/tcp/${v.p2pPort}/p2p/${peerId}`]).then(() => "connected", (e: Error) => e.message);
+      check(dial === "connected", `${tag}: the relaying host dialled the validator's node by its address (${dial})`);
+      return { v, h, peerId, relayId: h.run.db.get(B)!.identity! };
+    };
+    const stop = async (p: { v: { run: Running; home: string }; h: { run: Running; home: string } }) => {
+      for (const x of [p.h, p.v]) { await x.run.stop().catch(() => {}); if (!process.env.KEEP) rmSync(x.home, { recursive: true, force: true }); }
+    };
+    const taker = new PrivateKey("1e".repeat(32), 16);
+    const TS = (sdk as unknown as { TransactionSignature: { formatBip143: (p: Record<string, unknown>) => Uint8Array } }).TransactionSignature;
+    const Script = (sdk as unknown as { Script: { fromBinary: (b: number[]) => unknown } }).Script;
+    /** A pool output's scriptCode (unlock.zig poolScriptCode): the lock after the 1Color value prefix, past OP_NOP OP_CODESEPARATOR. */
+    const scriptCodeOf = (t: InstanceType<typeof Transaction>) => {
+      const ps = t.outputs[0]!.lockingScript.toBinary();
+      let off = 33;
+      const nb = ps[off]!;
+      off += nb >= 0x01 && nb <= 0x4b ? 1 + nb : nb === 0x4c ? 2 + ps[off + 1]! : 1;
+      return Script.fromBinary(ps.slice(off + 1).slice(2));
+    };
+    const fxCom = Buffer.from(UnlockingScript.fromBinary(ftx.get("swap_bsv_in")!.inputs[0]!.unlockingScript!.toBinary()).chunks[6]!.data!).toString("hex");
+    /**
+     * The fixture swap `base` rebuilt for the relaying host `relayId`: its pool input on `pool:0` (the validator's slot
+     * empty, the preimage recomputed), its other inputs `others` signed by the taker, its outputs as the fixture's with
+     * the commission (push 6 and its output) paid to this relay's per-swap key.
+     */
+    const rebuilt = async (base: InstanceType<typeof Transaction>, pool: InstanceType<typeof Transaction>, others: Array<{ tx: InstanceType<typeof Transaction>; vout: number }>, relayId: string) => {
+      const com = Buffer.from(commissionPkhFor(relayId, `${pool.id("hex")}_0`)).toString("hex");
+      const t = new Transaction();
+      t.version = base.version;
+      t.lockTime = base.lockTime;
+      t.addInput({ sourceTransaction: pool, sourceOutputIndex: 0, unlockingScript: new UnlockingScript(), sequence: 0xffffffff });
+      for (const o of others) t.addInput({ sourceTransaction: o.tx, sourceOutputIndex: o.vout, unlockingScriptTemplate: new P2PKH().unlock(taker), sequence: 0xffffffff });
+      for (const o of base.outputs) t.addOutput({ lockingScript: LockingScript.fromHex(o.lockingScript.toHex().replace(fxCom, com)), satoshis: o.satoshis });
+      const pre = TS.formatBip143({ sourceTXID: pool.id("hex"), sourceOutputIndex: 0, sourceSatoshis: pool.outputs[0]!.satoshis!, transactionVersion: t.version, otherInputs: t.inputs.slice(1), outputs: t.outputs, inputIndex: 0, subscript: scriptCodeOf(pool), inputSequence: 0xffffffff, lockTime: t.lockTime, scope: 0x41 });
+      // Push 1 the validator's signature (empty: the validator's slot), 6 the commission pkh, 11 the preimage; the change
+      // pushes (9, 10) as the fixture's (its outputs are kept whole).
+      const chunks = UnlockingScript.fromBinary(base.inputs[0]!.unlockingScript!.toBinary()).chunks.map((c, i) => (i === 6 ? { op: 20, data: Array.from(Buffer.from(com, "hex")) } : i === 1 ? { op: 0 } : i === 11 ? new LockingScript().writeBin(Array.from(pre)).chunks[0]! : c));
+      t.inputs[0]!.unlockingScript = new UnlockingScript(chunks as never);
+      await t.sign();
+      return t;
+    };
+    const b64 = (b: number[] | Uint8Array) => ({ "/": { bytes: Buffer.from(b).toString("base64").replace(/=+$/, "") } });
+    type Reply = { status?: number; ok?: boolean; reason?: string; detail?: string; txid?: string };
+    const relayVia = async (origin: string, funding: number[], t: InstanceType<typeof Transaction>, pool: string, peerId: string): Promise<Reply> => {
+      const res = await fetch(`${origin}/@${B}/amm/swap`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ funding: b64(funding), swap: b64(t.toBinary()), pool, validator: b64(Buffer.from(SHARED, "hex")), peerId }) });
+      return { status: res.status, ...(await res.json().catch(() => ({})) as Reply) };
+    };
+    /** The relaying host's calls to the validator, recorded (method, path, bytes); the first swap request's frame dropped `drop`: after V took it (its answer lost) or before (V never got it). */
+    const tap = (p2p: NonNullable<Running["host"]["router"]["p2p"]>, drop: "after" | "before") => {
+      const real = p2p.call.bind(p2p);
+      const frames: Array<{ method: string; path: string; hex: string }> = [];
+      let pending: "after" | "before" | undefined = drop;
+      p2p.call = (async (h: string, peer: string, proto: string, body: Uint8Array, o?: { signal?: AbortSignal }) => {
+        const rec = sk.cid.decode(body) as { payload?: { method?: string; path?: string } };
+        const f = { method: String(rec.payload?.method), path: String(rec.payload?.path), hex: Buffer.from(body).toString("hex") };
+        frames.push(f);
+        if (pending && f.path.endsWith("/amm/validator/swap")) {
+          const mode = pending;
+          pending = undefined;
+          if (mode === "before") throw new Error("the write failed: the request frame dropped by the test (the validator never got it)");
+          await real(h, peer, proto, body, o);
+          throw new Error("the stream closed without an answer: the answer frame dropped by the test");
+        }
+        return await real(h, peer, proto, body, o);
+      }) as typeof p2p.call;
+      return frames;
+    };
+    const facts = async (origin: string, name: string) => await (await fetch(`${origin}/@${B}/events/${name}`)).json().catch(() => []) as Array<{ record?: Record<string, unknown> }>;
+    const fund = ftx.get("fund")!, pd = ftx.get("pool_deploy")!, buy = ftx.get("swap_bsv_in")!;
+
+    // ---- the lost answer (Q4), both ways, on pool_deploy:0 (the fixture's buy rebuilt for each relaying host)
+    for (const drop of ["after", "before"] as const) {
+      const p = await pair(`lost-${drop}`, ["pool_deploy"]);
+      try {
+        const frames = tap(p.h.run.host.router.p2p!, drop);
+        const t = await rebuilt(buy, pd, [{ tx: fund, vout: 1 }], p.relayId);
+        const nonce = Buffer.from(nonceOf(Array.from(t.toBinary()))).toString("hex");
+        const t0 = Date.now();
+        const got = await relayVia(p.h.R, Array.from(fund.toAtomicBEEF()), t, `${pd.id("hex")}_0`, p.peerId);
+        const ms = Date.now() - t0;
+        const swaps = frames.filter((f) => f.method === "POST" && f.path === `/@${B}/amm/validator/swap`);
+        const reads = frames.filter((f) => f.method === "GET" && f.path === `/@${B}/amm/validator/outcome`);
+        const outcomes = await facts(p.v.R, `amm/swap/${nonce}`);
+        const row = got.txid ? await (await fetch(`${p.h.R}/@${B}/amm/trades?txid=${got.txid}`)).json().catch(() => undefined) as { poolId?: string } | undefined : undefined;
+        if (drop === "after") {
+          check(got.status === 200 && got.ok === true && swaps.length === 1 && reads.length === 1 && outcomes.length === 1 && row?.poolId === `${pd.id("hex")}_0`,
+            `M4 lost answer (delivered): the answer frame dropped after the validator took the request → the relay READ its outcome (200) and answered the page from it, nothing sent again (${ms} ms; ${got.ok ? `accepted ${String(got.txid).slice(0, 8)}…` : `${got.reason}: ${got.detail}`}; frames: ${swaps.length} request, ${reads.length} read; the validator's amm/swap/<nonce> facts ${outcomes.length}; the relaying host's trade row ${row ? "there" : "missing"})`);
+        } else {
+          check(got.status === 200 && got.ok === true && swaps.length === 2 && swaps[0]!.hex === swaps[1]!.hex && reads.length === 1 && outcomes.length === 1 && row?.poolId === `${pd.id("hex")}_0`,
+            `M4 lost answer (never delivered): the request frame dropped before the validator got it → the outcome read said 404 → the SAME signed request sent once more → accepted (${ms} ms; ${got.ok ? `accepted ${String(got.txid).slice(0, 8)}…` : `${got.reason}: ${got.detail}`}; frames: ${swaps.length} requests ${swaps.length === 2 && swaps[0]!.hex === swaps[1]!.hex ? "byte-identical" : "DIFFERENT"}, ${reads.length} read; the validator's amm/swap/<nonce> facts ${outcomes.length})`);
+        }
+      } finally { await stop(p); }
+    }
+
+    // ---- E1: a staged token transaction the validator never saw, raw in the funding BEEF of a tokens-in swap
+    {
+      const p = await pair("e1", ["pool_deploy", "swap_bsv_in"]);
+      try {
+        // S: the taker moves its 50,000 tokens (pool_deploy:1) to itself — staged, submitted nowhere.
+        const S = new Transaction();
+        S.addInput({ sourceTransaction: pd, sourceOutputIndex: 1, unlockingScriptTemplate: new P2PKH().unlock(taker), sequence: 0xffffffff });
+        S.addOutput({ lockingScript: pd.outputs[1]!.lockingScript, satoshis: pd.outputs[1]!.satoshis });
+        await S.sign();
+        const sId = S.id("hex");
+        const before = { v: await facts(p.v.R, `amm/topic/tx/${sId}`), chain: await facts(p.v.R, `chain/tx/${sId}`) };
+        const sell = ftx.get("swap_tokens_in")!;
+        const t = await rebuilt(sell, buy, [{ tx: S, vout: 0 }, { tx: fund, vout: 2 }], p.relayId);
+        const got = await relayVia(p.h.R, Array.from(S.toAtomicBEEF()), t, `${buy.id("hex")}_0`, p.peerId);
+        const vS = (await facts(p.v.R, `amm/topic/tx/${sId}`)).at(-1)?.record;
+        const vChain = (await facts(p.v.R, `chain/tx/${sId}`)).at(-1)?.record;
+        const vSwap = got.txid ? (await facts(p.v.R, `amm/topic/tx/${got.txid}`)).at(-1)?.record : undefined;
+        const hS = await until("S judged on the relaying host", async () => (await facts(p.h.R, `amm/topic/tx/${sId}`)).at(-1)?.record, 10_000);
+        check(before.v.length === 0 && before.chain.length === 0, `M4 E1: the staged token transaction S (${sId.slice(0, 8)}…) unknown to the validator before the swap (no chain/tx, no topic fact)`);
+        check(got.status === 200 && got.ok === true && vChain !== undefined && vS?.verdict === "admitted" && vSwap?.verdict === "admitted",
+          `M4 E1: a tokens-in swap whose funding BEEF carries S raw → S recorded at the validator's door (chain/tx ${JSON.stringify(vChain?.status ?? null)}), judged by its intake walk (${JSON.stringify(vS?.verdict ?? null)}), the swap accepted and admitted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`}; ${JSON.stringify(vSwap?.verdict ?? null)})`);
+        check(hS?.verdict === "admitted", `M4 E1: the relaying host's overlay took the validator's BEEF in at /amm/sync and judged S too (${JSON.stringify(hS?.verdict ?? null)})`);
+        if (vS?.verdict !== "admitted") {
+          // Diagnosis: S on its own through the validator's public /submit (the topic's own judgement of it).
+          const alone = await fetch(`${p.v.R}/submit`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-topics": JSON.stringify([tmB]) }, body: Uint8Array.from(S.toBEEF()) });
+          process.stdout.write(`  E1 diagnosis: S alone to the validator's /submit → ${alone.status} ${(await alone.text()).slice(0, 300)}\n`);
+          process.stdout.write(`  E1 diagnosis: the validator's amm/topic/tx/<S> facts now ${JSON.stringify(await facts(p.v.R, `amm/topic/tx/${sId}`)).slice(0, 300)}\n`);
+        }
+      } finally { await stop(p); }
+    }
+  }
 
   // ------------------------------------------------ 0.22.0: the live failure (a mined ancestor broadcast and recorded rejected) and proof over rejection
   // Token Z's deploy dZ and its first transfer X1 are mined in ONE block: the enable feeds dZ with that block's path,
