@@ -24,8 +24,13 @@
 //                          another key refused, nothing relayed; 2 and 3 swaps at once → one accepted, the rest
 //                          pool_spent; its hop, its fees filed in B's wallet; a request closed mid-call cancelled
 //   the cross-host race  → (M4; OX_ACCEPT_CROSS=off skips it) see below
-//   five swaps in a row  → NOT PORTED: needs @dcasegr/amm-client 0.55.x (the page library, PX5)
+//   five swaps in a row  → (PX5) one taker, five swaps on one pool, each funded by the previous swap's change, each leg
+//                          built by the page's own code (skein-amm next's @dcasegr/amm-client, built locally:
+//                          AMM_CLIENT_DIR); the funding validated in full at the validator's door; then a funding naming an
+//                          unheld transaction by txid refused at once at the door, and the next request accepted
 //   0.22.0 live failure  → the chain stage's mined-at-intake and proof-over-rejection, through the image's /submit row
+//   swap's pages        → (PX5) the committed pages served by a next host; the page client (built locally) claims and
+//                          configures it as the Settings page does (signed rows /amm/claim, /amm/configure)
 //   disable / enable again / terms / the paid enable / discovery off-on / restart / swap's pages self-update
 //
 //   [SKEIN_REPLAY_DIR=<skein checkout>] [SKEIN_KERNEL_BIN=<a native kernel>] [SKEIN_EQUIV_STORE=rocksdb|file] node scripts/accept/ox-accept.ts
@@ -99,6 +104,39 @@ function testImages(dir: string): string {
     writeFileSync(join(dir, img, "etc", "apps.json"), `${JSON.stringify({ ...j, install }, null, 2)}\n`);
   }
   return dir;
+}
+/** 0.18.0: the largest request or reply BEEF the five-swap chain may carry (bytes): a swap alone is ~12.6 KB here. */
+const CHAIN_BOUND = 16_000;
+/**
+ * The page's own client (plan-ox-port PX5): skein-amm next's @dcasegr/amm-client 0.55.x BUILT LOCALLY, by folder —
+ * AMM_CLIENT_DIR (default the sibling worktree's web/client; `npm run build` there writes dist/). Its bare imports are
+ * the page library's packages (web/ui/node_modules, `npm ci` there: @bsv/sdk 4, @1sat/templates, the engine by
+ * `file:../engine`): dist/ is copied into a scratch folder whose node_modules is a link to them, so nothing is written
+ * into the worktree and no registry version is involved. The client's own @bsv/sdk (4) is handed back: its objects
+ * never mix with this script's sdk (2); bytes cross between them.
+ */
+const AMM_CLIENT_DIR = resolve(process.env.AMM_CLIENT_DIR ?? join(OX_ROOT, "..", "wt-skein-amm-next", "web", "client"));
+let ammLoaded: Promise<any> | undefined;
+function ammClient(): Promise<{ PoolTemplate: any; fundingBeef: any; topicAdmitted: any; createClient: any; sdk4: any; sdkVersion: string } | undefined> {
+  return (ammLoaded ??= (async () => {
+    const dist = join(AMM_CLIENT_DIR, "dist"), mods = join(AMM_CLIENT_DIR, "..", "ui", "node_modules");
+    if (!existsSync(join(dist, "index.js")) || !existsSync(join(mods, "@bsv", "sdk"))) return undefined;
+    const at = mkdtempSync(join(tmpdir(), "ox-accept-amm-client-"));
+    process.on("exit", () => { try { rmSync(at, { recursive: true, force: true }); } catch { /* gone */ } });
+    cpSync(dist, join(at, "dist"), { recursive: true });
+    cpSync(join(AMM_CLIENT_DIR, "package.json"), join(at, "package.json"));
+    symlinkSync(mods, join(at, "node_modules"));
+    try {
+      const client = await import(pathToFileURL(join(at, "dist", "index.js")).href);
+      const pool = await import(pathToFileURL(join(at, "dist", "pool", "index.js")).href);
+      const leg = await import(pathToFileURL(join(at, "dist", "market", "swapAction.js")).href);
+      const cjs = createRequire(join(at, "package.json")).resolve("@bsv/sdk");
+      const sdkVersion = (JSON.parse(readFileSync(join(cjs.slice(0, cjs.lastIndexOf("/dist/")), "package.json"), "utf8")) as { version: string }).version;
+      if (!/^4\./.test(sdkVersion)) return undefined;
+      const sdk4 = await import(pathToFileURL(join(dirname(cjs), "../esm/mod.js")).href);
+      return { PoolTemplate: pool.PoolTemplate, fundingBeef: leg.fundingBeef, topicAdmitted: leg.topicAdmitted, createClient: client.createClient, sdk4, sdkVersion };
+    } catch (e) { process.stdout.write(`  (the page client did not load: ${(e as Error).message})\n`); return undefined; }
+  })());
 }
 const ROCKS = process.env.SKEIN_EQUIV_STORE === "rocksdb";
 const FILE = process.env.SKEIN_EQUIV_STORE === "file";
@@ -904,11 +942,86 @@ try {
         return won[0]?.txid;
       };
       if (chain) {
-        // NOT PORTED on skein next (plan-ox-port PX4): the five swaps in a row build each leg with the page's own code
-        // (@dcasegr/amm-client's PoolTemplate.swap and fundingBeef). The client for pool layout 3 is skein-amm next's
-        // web/client 0.55.x, the page library (PX5): not built or installable here. Its request-size comparison also
-        // measured `requestBeef` (one BEEF ending in the swap), gone by Q1.
-        process.stdout.write("  (five swaps in a row: not ported — needs @dcasegr/amm-client 0.55.x, the page library, PX5)\n");
+        // 0.18.0, PORTED TO SKEIN NEXT (plan-ox-port PX5): FIVE swaps in a row on the pool by ONE taker, each funded by
+        // the previous swap's sats change (an output of a transaction the token's topic admitted), the page's own code
+        // building each leg (skein-amm next's @dcasegr/amm-client, built locally: PoolTemplate.swap, `fundingBeef` with
+        // `topicAdmitted`) and its funding BEEF — on next validated IN FULL by the validator's chain app at its door
+        // (Q1): the request {funding, swap, pool} and every reply `beef` under CHAIN_BOUND (`requestBeef`, the one BEEF
+        // ending in the swap, is gone).
+        const amm = await ammClient();
+        check(!!amm, `chain: skein-amm next's @dcasegr/amm-client (${AMM_CLIENT_DIR}, built: cd web/client && npm run build) loads for the page's own leg code (${amm ? `ok, @bsv/sdk ${amm.sdkVersion}` : "not built, or web/ui has no node_modules (cd web/ui && npm ci)"})`);
+        if (amm) {
+          const assetHex = Buffer.from(ftx.get("token_deploy")!.hash() as number[]).toString("hex");
+          const takerPkh = Buffer.from(taker.toPublicKey().toHash() as number[]).toString("hex");
+          const S4 = amm.sdk4;
+          const taker4 = S4.PrivateKey.fromHex(taker.toHex());
+          const to4 = (t: InstanceType<typeof Transaction>) => S4.Transaction.fromBinary(t.toBinary());
+          const signTaker = () => ({ sign: (tx: any, i: number) => new S4.P2PKH().unlock(taker4).sign(tx, i), estimateLength: async () => 107 });
+          let poolTx: InstanceType<typeof Transaction> = pd, fundTx: InstanceType<typeof Transaction> = ft, fundVout = 5;
+          // The taker's wallet BEEF (the client's sdk): what a wallet hands the page for its rows, growing with every swap.
+          const wallet = S4.Beef.fromBinary(Array.from(ft.toBEEF()));
+          const sizes: Array<{ request: number; funding: number; reply: number }> = [];
+          const postLeg = async (funding: number[], t: InstanceType<typeof Transaction>, pool: string): Promise<Rec> => {
+            const res = await fetch(`${R3}/@${B}/amm/swap`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ funding: b64(funding), swap: b64(t.toBinary()), pool, validator: b64(Buffer.from(SHARED, "hex")), peerId }) });
+            return await res.json() as Rec;
+          };
+          const bytesOf = (x: unknown) => { const b = (x as { "/"?: { bytes?: string } } | undefined)?.["/"]?.bytes; return b === undefined ? undefined : Buffer.from(b, "base64"); };
+          const legOn = async (src: InstanceType<typeof Transaction>, vout: number) => {
+            const p4 = to4(poolTx), s4 = to4(src);
+            const call = await amm.PoolTemplate.swap({
+              pool: { txid: p4.id("hex"), vout: 0, satoshis: p4.outputs[0].satoshis, script: p4.outputs[0].lockingScript, sourceTransaction: p4 },
+              inputs: [{ txid: s4.id("hex"), vout, satoshis: s4.outputs[vout].satoshis, lockingScript: s4.outputs[vout].lockingScript, sourceTransaction: s4, unlock: signTaker() }],
+              amountIn: 2_000n, bsvIn: true, userPkh: takerPkh, commissionPkh: comFor(relayId, `${poolTx.id("hex")}_0`), changePkh: takerPkh, fee: { sats: 2_000 },
+            });
+            return Transaction.fromBinary(call.tx.toBinary());
+          };
+          for (let i = 1; i <= 5; i++) {
+            const t = await legOn(fundTx, fundVout);
+            const pool = `${poolTx.id("hex")}_0`;
+            const funding = amm.fundingBeef(wallet, fundTx.id("hex"), [fundTx.id("hex")], { poolTxid: poolTx.id("hex"), admitted: amm.topicAdmitted(assetHex, poolTx.id("hex")) }) as number[];
+            // The signed request's body as the relay writes it (dag-cbor {funding, swap, pool}).
+            const req = sk.cid.encode({ funding: Uint8Array.from(funding), swap: Uint8Array.from(t.toBinary()), pool }).bytes.length;
+            const got = await postLeg(funding, t, pool);
+            const signed = bytesOf(got.tx), beef = bytesOf(got.beef);
+            if (got.ok !== true || !signed) { check(false, `chain: swap ${i} accepted (${got.reason}: ${String(got.detail).slice(0, 300)})`); break; }
+            sizes.push({ request: req, funding: funding.length, reply: beef?.length ?? -1 });
+            const st = Transaction.fromBinary(Array.from(signed));
+            wallet.mergeRawTx(st.toBinary());
+            poolTx = st;
+            fundTx = st;
+            fundVout = st.outputs.length - 1;
+            check(st.outputs[fundVout]!.lockingScript.toHex() === takerLock.toHex(), `chain: swap ${i} accepted (${st.id("hex").slice(0, 8)}…): request ${req} bytes (funding BEEF ${funding.length}), reply beef ${beef?.length} bytes; its sats change the taker's, funding the next`);
+          }
+          const worst = sizes.reduce((m, x) => Math.max(m, x.request, x.reply), 0);
+          check(sizes.length === 5 && worst <= CHAIN_BOUND, `chain: five swaps in a row on one pool by one taker, every request and reply BEEF ≤ ${CHAIN_BOUND} bytes (largest ${worst}; requests ${sizes.map((x) => x.request).join(", ")}; replies ${sizes.map((x) => x.reply).join(", ")})`);
+          if (sizes.length === 5) {
+            // 0.46.2 (D6), on next: a funding naming by txid a transaction the validator does not hold — the taker's own
+            // transaction X (spending its change, never submitted anywhere) by txid alone, the leg spending X — is
+            // refused AT THE VALIDATOR'S DOOR by its chain app's validate (Q1; skein-amm next swapCheck), nothing
+            // written there, the relay answering it at once (`unreachable`, the door's refusal named: PX4 agent call 5);
+            // no hang, no lock: the next request on the pool (the real change) is accepted.
+            const x = new Transaction();
+            x.addInput({ sourceTransaction: fundTx, sourceOutputIndex: fundVout, unlockingScriptTemplate: new P2PKH().unlock(taker), sequence: 0xffffffff });
+            x.addOutput({ lockingScript: takerLock, satoshis: fundTx.outputs[fundVout]!.satoshis! - 200 });
+            await x.sign();
+            const t = await legOn(x, 0);
+            const ub = new S4.Beef();
+            ub.mergeTxidOnly(x.id("hex"));
+            ub.atomicTxid = x.id("hex");
+            const unheld = ub.toBinary() as number[];
+            const tip0 = await tipOf(z!);
+            const t0 = Date.now();
+            const got = await postLeg(unheld, t, `${poolTx.id("hex")}_0`);
+            const took = Date.now() - t0;
+            check(got.ok === false && got.reason === "unreachable" && /the validator's host: 400 ERR_BEEF/.test(String(got.detail)) && took < 10_000 && (await tipOf(z!)) === tip0,
+              `chain: a funding naming by txid a transaction the validator does not hold (${x.id("hex").slice(0, 8)}…) refused at once at the validator's door, ${took} ms, B's log unchanged (${got.reason}: ${String(got.detail).slice(0, 220)})`);
+            const t2 = await legOn(fundTx, fundVout);
+            const funding = amm.fundingBeef(wallet, fundTx.id("hex"), [fundTx.id("hex")], { poolTxid: poolTx.id("hex"), admitted: amm.topicAdmitted(assetHex, poolTx.id("hex")) }) as number[];
+            const n0 = Date.now();
+            const next = await postLeg(funding, t2, `${poolTx.id("hex")}_0`);
+            check(next.ok === true && !!bytesOf(next.tx), `chain: the next request on the pool accepted, ${Date.now() - n0} ms (no lock left: ${next.ok === true ? String(next.txid).slice(0, 8) + "…" : `${next.reason}: ${String(next.detail).slice(0, 200)}`})`);
+          }
+        }
       } else {
       // n on the deployed pool output.
       const w1 = await race(n, 0, `${pd.id("hex")}_0`);
@@ -1006,6 +1119,122 @@ try {
     check(st === 200 && /^0[23][0-9a-f]{64}$/.test(id) && id === w.db.get(B)?.identity && w.host.router.p2p?.peerId(B) !== _peer, `relaying host: the pool's deploy in its overlay (${st}); its market identity ${id.slice(0, 8)}… (its own commission keys); its own node`);
     return { run: w, home: home4, R: R4, id };
   };
+  /**
+   * swap's pages (plan-ox-port PX5, M5): the pages as committed (apps/swap/www, built by scripts/www.sh from the sibling
+   * next worktrees) served by a next host, and the page client they are built from (skein-amm next's
+   * @dcasegr/amm-client, built locally: `ammClient`) driving that host as the Settings page does — its wallet's
+   * BRC-104-signed requests to /amm/claim and /amm/configure, dag-cbor {fn, args} → {fn, result}: a stranger refused
+   * 403 before the claim; the claim (and a second one refused `claimed`); isRoot the claimant only (not the host's key);
+   * defaults, the enable price, discovery; enable (the deploy from the wallet's basket, the token instance born and
+   * started), the token's terms, disable, enable again; a fresh host of its own (the fixtures' B).
+   */
+  const pagesHost = async () => {
+    const amm = await ammClient();
+    check(!!amm, `swap's pages: the page client (${AMM_CLIENT_DIR}) loads`);
+    if (!amm) return;
+    const home5 = mkdtempSync(join(tmpdir(), "ox-accept-pages-"));
+    writeFileSync(join(home5, "key"), `${"5e".repeat(32)}\n`, { mode: 0o600 });
+    const port5 = await freePort(), hostPort5 = await freePort(), p2pPort5 = await freePort();
+    writeFileSync(join(home5, "host.env"), [
+      `SKEIN_KEY_FILE=${join(home5, "key")}`,
+      ...(ROCKS ? [`SKEIN_STORE_ROCKSDB=${join(home5, "store-rocksdb")}`] : FILE ? [] : [`SKEIN_STORE_SQLITE=${join(home5, "store.sqlite")}`]),
+      `SKEIN_ROOT_INSTANCE=${SWAP}`, "SKEIN_NETWORK=regtest", `SKEIN_ROUTER_PORT=${port5}`, `SKEIN_HOST_PORT=${hostPort5}`, `SKEIN_HEADERS_URL=${feedUrl}`,
+      `SKEIN_ARC_URL=${arcade.url}`, "SKEIN_ARC_TOKEN=t", `SKEIN_ARC_EVENTS_URL=${arcade.eventsUrl}`, `SKEIN_LIBP2P_LISTEN=/ip4/127.0.0.1/tcp/${p2pPort5}`, ...P2P_OFF,
+      ...(kernel ? [`SKEIN_KERNEL_BIN=${kernel}`] : []), "",
+    ].join("\n"));
+    const env5: Env = { vars: { HOME: process.env.HOME, PATH: process.env.PATH, SKEIN_HOME: home5 }, out: (l) => { if (process.env.VERBOSE) process.stdout.write(`  5| ${l}\n`); }, err: (l) => { process.stdout.write(`  5! ${l}\n`); } };
+    const R5 = `http://127.0.0.1:${port5}`;
+    let p: Running | undefined;
+    try {
+      const fr5 = await firstRun(sk, env5, { imagesDir });
+      check(!fr5.failed, `swap's pages: a host of its own, the first run (${fr5.made.join("; ")})`);
+      if (ROCKS) await sleep(1500);
+      p = await startExchange(sk, settings(sk, env5, { imagesDir }), { imagesDir });
+      await p.exchange.idle();
+      await until("the pages host's chain at the fixtures' roots", async () => { const t = await (await p!.host.router.hydrate(SWAP)).kernel.chainTip(); return t && t.height >= topH ? t : undefined; });
+
+      // The pages as committed, served: the AMM pages at /, the 1Color pages at /color/; the bundle is next's client.
+      const html = await (await fetch(`${R5}/`)).text();
+      const js = /src="\.?\/?(assets\/index-[^"]+\.js)"/.exec(html)?.[1];
+      const bundle = js ? await (await fetch(`${R5}/${js}`)).text() : "";
+      const committed = js ? readFileSync(join(SWAP_APP_DIR, "www", js), "utf8") : "";
+      const colorTokens = await fetch(`${R5}/color/tokens/`);
+      check(!!js && bundle.length > 0 && bundle === committed && bundle.includes('"/configure"') && bundle.includes('"/claim"') && bundle.includes("not admitted by this exchange's overlay") && colorTokens.status === 200,
+        `swap's pages: GET / serves the committed apps/swap/www (${js}, ${bundle.length} bytes: the rows /amm/claim and /amm/configure, the E3 check), GET /color/tokens/ ${colorTokens.status}`);
+
+      // The page client, as the Settings page holds it: a wallet (the client's @bsv/sdk 4 ProtoWallet) whose basket
+      // holds B's deploy (what a deployer's wallet hands `deployBeef`), the exchange's origin.
+      const S4 = amm.sdk4;
+      const deployAtomic = Array.from(ftx.get("token_deploy")!.toAtomicBEEF() as number[]);
+      const walletOf = (hex: string) => {
+        const w = new S4.ProtoWallet(S4.PrivateKey.fromHex(hex));
+        const dep = ftx.get("token_deploy")!.id("hex");
+        w.listOutputs = async (a: { basket?: string }) => String(a.basket ?? "").includes(dep)
+          ? { totalOutputs: 1, outputs: [{ outpoint: `${dep}.0`, satoshis: 1, spendable: true }], BEEF: deployAtomic }
+          : { totalOutputs: 0, outputs: [] };
+        return w;
+      };
+      const clientOf = (hex: string) => amm.createClient({ origin: R5, wallet: walletOf(hex) });
+      const stranger = clientOf("4d".repeat(32));
+      const c = clientOf(admin.toHex());
+      const hostId = p.db.get(SWAP)?.identity ?? "";
+      const t0 = String(await (await p.host.router.hydrate(SWAP)).kernel.tip());
+      const before = await c.claimStatus();
+      const refused = await stranger.setDefaultTerms({ lpBps: 1, validatorBps: 1, commissionBps: 1 }).then(() => "sent", (e: Error) => e.message);
+      check(before.claimed === false && before.identity === hostId && /configure defaults: HTTP 403 ERR_FORBIDDEN/.test(refused) && String(await (await p.host.router.hydrate(SWAP)).kernel.tip()) === t0,
+        `swap's pages: unclaimed (swap ${String(before.identity).slice(0, 8)}…); a stranger's /amm/configure from the client refused at the row's role, no entry (${refused.slice(0, 120)})`);
+      const claimed = await c.claimExchange().then((v: boolean) => v, (e: Error) => e.message);
+      await p.exchange.idle();
+      const granted = await until("amm.admin granted", async () => (await p!.exchange.holders(SWAP, "amm.admin")).includes(ADMIN) ? true : undefined);
+      const st = await c.claimStatus();
+      check(claimed === true && !!granted && st.claimant === ADMIN.toLowerCase(), `swap's pages: claimExchange() — the wallet's signed {fn: "claim"} to /amm/claim; the host granted amm.admin (claimant ${String(st.claimant).slice(0, 8)}…)`);
+      const second = await stranger.claimExchange().then(() => "claimed", (e: Error) => e.message);
+      check(/claimed already: another wallet is its admin/.test(second), `swap's pages: a second claim refused 409 claimed (${second})`);
+      check(await c.isRoot(ADMIN) === true && await c.isRoot(hostId) === false && await stranger.isRoot("02" + "4d".repeat(32)) === false, "swap's pages: isRoot — the claimant yes; the host's key (root on swap) no: it does not configure (Q3)");
+
+      await c.setDefaultTerms({ lpBps: 30, validatorBps: 5, commissionBps: 25 });
+      await c.setDefaultMarket(2);
+      await c.setEnablePrice(2_000);
+      const d1 = await c.defaults();
+      await c.setEnablePrice(null);
+      await c.clearDefaultMarket();
+      const d2 = await c.defaults();
+      check(JSON.stringify(d1) === JSON.stringify({ terms: { lpFeeBps: 30, validatorFeeBps: 5, commissionBps: 25 }, market: { minCommissionBps: 2 }, enablePriceSats: 2000 }) && JSON.stringify(d2) === JSON.stringify({ terms: { lpFeeBps: 30, validatorFeeBps: 5, commissionBps: 25 } }),
+        `swap's pages: setDefaultTerms, setDefaultMarket, setEnablePrice → /amm/defaults ${JSON.stringify(d1)}; the price off and the market cleared → ${JSON.stringify(d2)}`);
+      await c.setDiscovery(true);
+      await p.exchange.idle();
+      const on = await c.discoveryState();
+      const dOn = await until("discovery started", async () => (await fetch(`${R5}/@${DISCOVERY}/1color/tokens`)).status === 200 ? true : undefined);
+      await c.setDiscovery(false);
+      await p.exchange.idle();
+      check(on.on === true && !!dOn && (await c.discoveryState()).on === false, "swap's pages: setDiscovery(true) → on, the discovery instance started; setDiscovery(false) → off");
+
+      const sent = await c.enableToken(B).then((v: unknown) => v, (e: Error) => e.message);
+      await p.exchange.idle();
+      const tokenUp = await until("/@B/amm/token on the pages host", async () => (await fetch(`${R5}/@${B}/amm/token`)).status === 200 ? true : undefined, 60_000);
+      const listedB = (await c.registeredTokens()).find((t: { tokenId: string }) => t.tokenId === B);
+      check(JSON.stringify(sent) === JSON.stringify({ beefFrom: "wallet" }) && !!tokenUp && listedB?.status === "enabled",
+        `swap's pages: enableToken(B) — {fn: "enable", args: {tokenId, beef: the wallet basket's deploy}} to /amm/configure (${JSON.stringify(sent)}); B's instance born and answering /@B/amm/token; the list says enabled`);
+      await c.setTokenTerms(B, { lpBps: 40, validatorBps: 6, commissionBps: 3 });
+      await p.exchange.idle();
+      const terms = await until("B's terms", async () => { const v = await c.tokenTerms(B).catch(() => null); return v && v.lpFeeBps === 40 ? v : undefined; });
+      check(!!terms && terms.validatorFeeBps === 6 && terms.commissionBps === 3, `swap's pages: setTokenTerms(B) → the host sent root's terms to B; tokenTerms(B) ${JSON.stringify(terms)}`);
+      await c.disableToken(B);
+      await p.exchange.idle();
+      const off = (await c.registeredTokens()).find((t: { tokenId: string }) => t.tokenId === B)?.status;
+      const stopped = await until("B stopped", async () => (await fetch(`${R5}/@${B}/amm/token`)).status === 404 ? true : undefined);
+      const again = await c.enableToken(B).then((v: unknown) => v, (e: Error) => e.message);
+      await p.exchange.idle();
+      const back = await until("B started again", async () => (await fetch(`${R5}/@${B}/amm/token`)).status === 200 ? true : undefined, 60_000);
+      check(off === "disabled" && !!stopped && !!back && (await c.registeredTokens()).find((t: { tokenId: string }) => t.tokenId === B)?.status === "enabled",
+        `swap's pages: disableToken(B) → disabled, its instance stopped; enableToken(B) again (no BEEF: the kept deploy; ${JSON.stringify(again)}) → enabled, started`);
+    } finally {
+      await p?.stop().catch(() => {});
+      if (ROCKS) await sleep(1500);
+      if (!process.env.KEEP) rmSync(home5, { recursive: true, force: true });
+    }
+  };
+  await pagesHost();
   await raceHost(2);
   await raceHost(3);
   if ((process.env.OX_ACCEPT_CROSS ?? "").toLowerCase() !== "off") await raceHost(2, true);
