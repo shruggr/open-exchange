@@ -1,0 +1,459 @@
+{
+ "homes": {
+  "main": {
+   "10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda_0": [
+    {
+     "id": "2.2.bafyreifjvaisf3rxwvrcdup7enok454o6joqa6mkujzkalnqgggo4awyfq",
+     "event": "chain/tx/10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda\",\"height\":2,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "7.0.bafyreicd4g2j7j5zqvd53rfzkhk3736g6tmsqimeah7ch6bumq7wtj2ze4",
+     "event": "chain/tx/10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda\",\"height\":2,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "15.2.bafyreigomhfmockxvgw5tec3twiyinu7fwzqohw72dn2cmtiuwaltuwrjy",
+     "event": "chain/tx/41b508ce7ec3cae01163b53eb9c0a54adf62e8dc7f101ad51752c56015acbea3",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/41b508ce7ec3cae01163b53eb9c0a54adf62e8dc7f101ad51752c56015acbea3\",\"height\":3,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "15.3.bafyreigomhfmockxvgw5tec3twiyinu7fwzqohw72dn2cmtiuwaltuwrjy",
+     "event": "chain/tx/b58eba7b13e91d7829460cae17148c0246d8a0909f558406e0aca3022f91f1a1",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/b58eba7b13e91d7829460cae17148c0246d8a0909f558406e0aca3022f91f1a1\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "23.0.bafyreianajx73n2dbglx4pntw57jpe4je4adtjsklgigepjfvtmmzd5wtu",
+     "event": "chain/tx/f14804ecb44906bc27e4bbe424f98fa973867f46392f01f7bc0e85a1bb5b5b15",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/f14804ecb44906bc27e4bbe424f98fa973867f46392f01f7bc0e85a1bb5b5b15\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "26.1.bafyreih6yquhizzxjzsvdgmuxvfzvanuwtjarihh65zvzcbimyohtodpcq",
+     "event": "amm/output/f14804ecb44906bc27e4bbe424f98fa973867f46392f01f7bc0e85a1bb5b5b15.0",
+     "data": "{\"app\":\"amm\",\"at\":1796122056357,\"bsvReserve\":50001,\"commissionBps\":25,\"event\":\"amm/output/f14804ecb44906bc27e4bbe424f98fa973867f46392f01f7bc0e85a1bb5b5b15.0\",\"keyId\":\"20dc917ff74fd3402dad28d093c288a832e382d20f37f5849deedd9989ae7f1d\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"033a9b08a2fd45973d03522e24ac3bf1e42f454ac24ff1a23fe8aa2b766d714488\",\"outpoint\":\"f14804ecb44906bc27e4bbe424f98fa973867f46392f01f7bc0e85a1bb5b5b15_0\",\"poolId\":\"f14804ecb44906bc27e4bbe424f98fa973867f46392f01f7bc0e85a1bb5b5b15_0\",\"swaps\":0,\"tokenId\":\"10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda_0\",\"tokenReserve\":7000000,\"txid\":\"f14804ecb44906bc27e4bbe424f98fa973867f46392f01f7bc0e85a1bb5b5b15\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "26.2.bafyreih6yquhizzxjzsvdgmuxvfzvanuwtjarihh65zvzcbimyohtodpcq",
+     "event": "amm/hop",
+     "data": "{\"app\":\"amm\",\"at\":1796122056357,\"bsvReserve\":50001,\"commissionBps\":25,\"event\":\"amm/hop\",\"keyId\":\"20dc917ff74fd3402dad28d093c288a832e382d20f37f5849deedd9989ae7f1d\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"033a9b08a2fd45973d03522e24ac3bf1e42f454ac24ff1a23fe8aa2b766d714488\",\"outpoint\":\"f14804ecb44906bc27e4bbe424f98fa973867f46392f01f7bc0e85a1bb5b5b15_0\",\"poolId\":\"f14804ecb44906bc27e4bbe424f98fa973867f46392f01f7bc0e85a1bb5b5b15_0\",\"swaps\":0,\"tokenId\":\"10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda_0\",\"tokenReserve\":7000000,\"txid\":\"f14804ecb44906bc27e4bbe424f98fa973867f46392f01f7bc0e85a1bb5b5b15\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "27.0.bafyreiafdvkrtl2nd6t2m5jh6rqmvrg65wfwisjals46mvgiyyspbd2lf4",
+     "event": "chain/tx/eff760ffdbbbe811af5d5f293cb9017c7e950cf50dbfbf3c35eddb977e4109f4",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/eff760ffdbbbe811af5d5f293cb9017c7e950cf50dbfbf3c35eddb977e4109f4\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "30.1.bafyreiep7ijolahre2ttwubc7er5tr3l4tmr34ytdbgnvr5qgwwsucyvpm",
+     "event": "amm/output/eff760ffdbbbe811af5d5f293cb9017c7e950cf50dbfbf3c35eddb977e4109f4.0",
+     "data": "{\"app\":\"amm\",\"at\":1796122056439,\"bsvReserve\":50001,\"commissionBps\":25,\"event\":\"amm/output/eff760ffdbbbe811af5d5f293cb9017c7e950cf50dbfbf3c35eddb977e4109f4.0\",\"keyId\":\"36273a1fb7a60517fe1fca072dffa2109719b49ea54b564699392ad55fc8965b\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"026e12f4acff23f59c88f0c5791c5e5cc48641dba053a1b8425ae309d00d34a52e\",\"outpoint\":\"eff760ffdbbbe811af5d5f293cb9017c7e950cf50dbfbf3c35eddb977e4109f4_0\",\"poolId\":\"eff760ffdbbbe811af5d5f293cb9017c7e950cf50dbfbf3c35eddb977e4109f4_0\",\"swaps\":0,\"tokenId\":\"10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda_0\",\"tokenReserve\":7000000,\"txid\":\"eff760ffdbbbe811af5d5f293cb9017c7e950cf50dbfbf3c35eddb977e4109f4\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"0330a41094a8ad2950b1eba543a81f2d19198014c406e95a565a8477948053b58d\"}"
+    },
+    {
+     "id": "30.2.bafyreiep7ijolahre2ttwubc7er5tr3l4tmr34ytdbgnvr5qgwwsucyvpm",
+     "event": "amm/hop",
+     "data": "{\"app\":\"amm\",\"at\":1796122056439,\"bsvReserve\":50001,\"commissionBps\":25,\"event\":\"amm/hop\",\"keyId\":\"36273a1fb7a60517fe1fca072dffa2109719b49ea54b564699392ad55fc8965b\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"026e12f4acff23f59c88f0c5791c5e5cc48641dba053a1b8425ae309d00d34a52e\",\"outpoint\":\"eff760ffdbbbe811af5d5f293cb9017c7e950cf50dbfbf3c35eddb977e4109f4_0\",\"poolId\":\"eff760ffdbbbe811af5d5f293cb9017c7e950cf50dbfbf3c35eddb977e4109f4_0\",\"swaps\":0,\"tokenId\":\"10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda_0\",\"tokenReserve\":7000000,\"txid\":\"eff760ffdbbbe811af5d5f293cb9017c7e950cf50dbfbf3c35eddb977e4109f4\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"0330a41094a8ad2950b1eba543a81f2d19198014c406e95a565a8477948053b58d\"}"
+    },
+    {
+     "id": "31.0.bafyreihgidf7pvwyvv5vxoqin7wz4swfu6qy2tevmliflyrapja6y7l3vq",
+     "event": "chain/tx/01ab79d6f0ece2f35a5ef55d637d15047d5edac2f9d0026c7779ef264a41a921",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/01ab79d6f0ece2f35a5ef55d637d15047d5edac2f9d0026c7779ef264a41a921\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "34.1.bafyreibsafptedhsqo4gzi4itlguzqc4xqlywqeswjrx7h6xdmig5adfwq",
+     "event": "amm/output/01ab79d6f0ece2f35a5ef55d637d15047d5edac2f9d0026c7779ef264a41a921.0",
+     "data": "{\"app\":\"amm\",\"at\":1796122056521,\"bsvReserve\":50001,\"commissionBps\":1,\"event\":\"amm/output/01ab79d6f0ece2f35a5ef55d637d15047d5edac2f9d0026c7779ef264a41a921.0\",\"keyId\":\"b9aea98a1a4dfd4674f2b19475d627c968e14455e314a16d09297b9905a9b306\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"0366040bd3cf0ee780f33cec681a702262386fad7002472de80e777a8d42024bea\",\"outpoint\":\"01ab79d6f0ece2f35a5ef55d637d15047d5edac2f9d0026c7779ef264a41a921_0\",\"poolId\":\"01ab79d6f0ece2f35a5ef55d637d15047d5edac2f9d0026c7779ef264a41a921_0\",\"swaps\":0,\"tokenId\":\"10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda_0\",\"tokenReserve\":7000000,\"txid\":\"01ab79d6f0ece2f35a5ef55d637d15047d5edac2f9d0026c7779ef264a41a921\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "34.2.bafyreibsafptedhsqo4gzi4itlguzqc4xqlywqeswjrx7h6xdmig5adfwq",
+     "event": "amm/hop",
+     "data": "{\"app\":\"amm\",\"at\":1796122056521,\"bsvReserve\":50001,\"commissionBps\":1,\"event\":\"amm/hop\",\"keyId\":\"b9aea98a1a4dfd4674f2b19475d627c968e14455e314a16d09297b9905a9b306\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"0366040bd3cf0ee780f33cec681a702262386fad7002472de80e777a8d42024bea\",\"outpoint\":\"01ab79d6f0ece2f35a5ef55d637d15047d5edac2f9d0026c7779ef264a41a921_0\",\"poolId\":\"01ab79d6f0ece2f35a5ef55d637d15047d5edac2f9d0026c7779ef264a41a921_0\",\"swaps\":0,\"tokenId\":\"10ab5fca053f54552d97b437bd87fc02f76d8174ed96ac54f0aed6fdac918bda_0\",\"tokenReserve\":7000000,\"txid\":\"01ab79d6f0ece2f35a5ef55d637d15047d5edac2f9d0026c7779ef264a41a921\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    }
+   ],
+   "948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0": [
+    {
+     "id": "2.2.bafyreiahu6l4vfj56cqyo2hqenksti4ox2nvscc2kb4dwts4c4c66bvxt4",
+     "event": "chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c\",\"height\":5,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "7.0.bafyreifwnxkeguhanzsezgnjty62z7iho4tt2tbn7fibhzo6znp2nxd3ma",
+     "event": "chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c\",\"height\":5,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "14.2.bafyreigdzkec5dr4oxr7wvrm6uzjcpckfy4nyezxse5yllv76fn5pk3pji",
+     "event": "chain/tx/905529f46927e0bdc9da7c049c93889bb0bbe4098e0e61893354b2077b00e3aa",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/905529f46927e0bdc9da7c049c93889bb0bbe4098e0e61893354b2077b00e3aa\",\"height\":4,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "14.3.bafyreigdzkec5dr4oxr7wvrm6uzjcpckfy4nyezxse5yllv76fn5pk3pji",
+     "event": "chain/tx/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "21.2.bafyreifoneyy23xooylgsz246b5nuxzyqe4olxhwe33ddj7crpqlqfi3na",
+     "event": "amm/output/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5.0",
+     "data": "{\"app\":\"amm\",\"at\":1796122180798,\"bsvReserve\":1000000,\"commissionBps\":10,\"event\":\"amm/output/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5.0\",\"keyId\":\"4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"swaps\":0,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":5000000,\"txid\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "21.3.bafyreifoneyy23xooylgsz246b5nuxzyqe4olxhwe33ddj7crpqlqfi3na",
+     "event": "amm/hop",
+     "data": "{\"app\":\"amm\",\"at\":1796122180798,\"bsvReserve\":1000000,\"commissionBps\":10,\"event\":\"amm/hop\",\"keyId\":\"4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"swaps\":0,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":5000000,\"txid\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "22.0.bafyreih6l5wuoasn2xevnw4eraodt3bze3kqlmxnq4yxliniyp66kh2ucu",
+     "event": "chain/tx/d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "25.1.bafyreifuc7bnn4q33vg5d2iq25fig6ssqpilaeosw6uuzrlbjjfxa7rzzi",
+     "event": "amm/output/d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4.0",
+     "data": "{\"amountIn\":20000,\"amountOut\":97606,\"app\":\"amm\",\"at\":1796122181067,\"bsvReserve\":1019910,\"commissionBps\":10,\"commissionPkh\":\"e13e93c4d1c15865bfa3cd3295a5e45b2a075e8e\",\"event\":\"amm/output/d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4.0\",\"feeCommission\":20,\"feeLp\":60,\"feeValidator\":10,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":1,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4902394,\"txid\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "25.2.bafyreifuc7bnn4q33vg5d2iq25fig6ssqpilaeosw6uuzrlbjjfxa7rzzi",
+     "event": "amm/hop",
+     "data": "{\"amountIn\":20000,\"amountOut\":97606,\"app\":\"amm\",\"at\":1796122181067,\"bsvReserve\":1019910,\"commissionBps\":10,\"commissionPkh\":\"e13e93c4d1c15865bfa3cd3295a5e45b2a075e8e\",\"event\":\"amm/hop\",\"feeCommission\":20,\"feeLp\":60,\"feeValidator\":10,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":1,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4902394,\"txid\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "26.0.bafyreibrfjbyx3nfcytaxzewbrg4ribrhmqldayclap7qfjyopb5fm3bz4",
+     "event": "chain/tx/ed5d92c5bbd45078ddf4bcf83556685564bb48750b67ce9930564e83b3dc5431",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/ed5d92c5bbd45078ddf4bcf83556685564bb48750b67ce9930564e83b3dc5431\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "29.1.bafyreiamvnfq474etj6em7kxaolblihj6nbmpqzorwjnewrddmufl2kpfm",
+     "event": "amm/output/ed5d92c5bbd45078ddf4bcf83556685564bb48750b67ce9930564e83b3dc5431.0",
+     "data": "{\"amountIn\":50000,\"amountOut\":10251,\"app\":\"amm\",\"at\":1796122181315,\"bsvReserve\":1009659,\"commissionBps\":10,\"commissionPkh\":\"e13e93c4d1c15865bfa3cd3295a5e45b2a075e8e\",\"event\":\"amm/output/ed5d92c5bbd45078ddf4bcf83556685564bb48750b67ce9930564e83b3dc5431.0\",\"feeCommission\":50,\"feeLp\":150,\"feeValidator\":25,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"ed5d92c5bbd45078ddf4bcf83556685564bb48750b67ce9930564e83b3dc5431_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"sell\",\"swaps\":2,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4952169,\"txid\":\"ed5d92c5bbd45078ddf4bcf83556685564bb48750b67ce9930564e83b3dc5431\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "29.2.bafyreiamvnfq474etj6em7kxaolblihj6nbmpqzorwjnewrddmufl2kpfm",
+     "event": "amm/hop",
+     "data": "{\"amountIn\":50000,\"amountOut\":10251,\"app\":\"amm\",\"at\":1796122181315,\"bsvReserve\":1009659,\"commissionBps\":10,\"commissionPkh\":\"e13e93c4d1c15865bfa3cd3295a5e45b2a075e8e\",\"event\":\"amm/hop\",\"feeCommission\":50,\"feeLp\":150,\"feeValidator\":25,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"ed5d92c5bbd45078ddf4bcf83556685564bb48750b67ce9930564e83b3dc5431_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"sell\",\"swaps\":2,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4952169,\"txid\":\"ed5d92c5bbd45078ddf4bcf83556685564bb48750b67ce9930564e83b3dc5431\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "30.0.bafyreictqib4ouw35spzyx5mvi5nouuanigntpe72gzk45rpw6w3wky7t4",
+     "event": "chain/tx/e9384e16937230f3c8d2abb24e2cce0b5658c4a91500e36ad9c1176ca890ee76",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/e9384e16937230f3c8d2abb24e2cce0b5658c4a91500e36ad9c1176ca890ee76\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "33.1.bafyreidtfjisdaqzmatnjhdusd77vi6z4rej5fyaqycsdqzq2kbhamjjfq",
+     "event": "amm/hop",
+     "data": "{\"app\":\"amm\",\"at\":1796122181626,\"commissionBps\":10,\"event\":\"amm/hop\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"swaps\":2,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"txid\":\"e9384e16937230f3c8d2abb24e2cce0b5658c4a91500e36ad9c1176ca890ee76\",\"type\":\"close\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    }
+   ],
+   "e0e7dcee0881f67356e92b0ed867c6a08866d8ea2d08a466a7b92786af61bb91_0": [
+    {
+     "id": "2.3.bafyreiglicamyawfys5i4odyedpbnk7oodut2vz7wki35fjljytwluhc2y",
+     "event": "chain/tx/e0e7dcee0881f67356e92b0ed867c6a08866d8ea2d08a466a7b92786af61bb91",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/e0e7dcee0881f67356e92b0ed867c6a08866d8ea2d08a466a7b92786af61bb91\",\"height\":6,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "7.0.bafyreia4oicuxwbvghdbzim4bq5p6z5narzl6rpcj7lcjbh3fy4k7temju",
+     "event": "chain/tx/e0e7dcee0881f67356e92b0ed867c6a08866d8ea2d08a466a7b92786af61bb91",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/e0e7dcee0881f67356e92b0ed867c6a08866d8ea2d08a466a7b92786af61bb91\",\"height\":6,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "14.0.bafyreidqpdwl2drjmeb2hkgxpjf6zidydthmwoekqv5jvuo3xrykwm2ugu",
+     "event": "chain/tx/ac45b1600f657728d32b14a06d2c4149e0a4b30b6cb62d3edace8261758b72de",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/ac45b1600f657728d32b14a06d2c4149e0a4b30b6cb62d3edace8261758b72de\",\"height\":6,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "14.1.bafyreidqpdwl2drjmeb2hkgxpjf6zidydthmwoekqv5jvuo3xrykwm2ugu",
+     "event": "chain/tx/55cd6280981728125e15826cac83248ec505b1d7b71cf0cc9e068ec3bd493385",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/55cd6280981728125e15826cac83248ec505b1d7b71cf0cc9e068ec3bd493385\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "21.0.bafyreiegiib5w5za2xlubichfrffz64ex2knyxxruywfnncguild7ziweu",
+     "event": "chain/tx/6a8a5cafaaec6d91189983462f0a2b580f21c0371398cee6877a0181422b2547",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/6a8a5cafaaec6d91189983462f0a2b580f21c0371398cee6877a0181422b2547\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "25.0.bafyreignn6lyyortrl7bt47trtpklp32fgtm77gdph65ztdvdsyzfcdv54",
+     "event": "chain/tx/6a8a5cafaaec6d91189983462f0a2b580f21c0371398cee6877a0181422b2547",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/6a8a5cafaaec6d91189983462f0a2b580f21c0371398cee6877a0181422b2547\",\"kind\":\"event\",\"reason\":\"REJECTED\",\"status\":\"rejected\"}"
+    },
+    {
+     "id": "30.2.bafyreibrp5h57naakt2n7cooqsonfvfuiqwj5skff7jue6zwhkz722ta6m",
+     "event": "chain/tx/6a8a5cafaaec6d91189983462f0a2b580f21c0371398cee6877a0181422b2547",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/6a8a5cafaaec6d91189983462f0a2b580f21c0371398cee6877a0181422b2547\",\"height\":7,\"kind\":\"event\",\"status\":\"mined\"}"
+    }
+   ],
+   "ae73a5c8dec0d5383245ab4c7f262308e9eaa55326795dc027e0cd4b59a40097_0": [
+    {
+     "id": "2.4.bafyreia2j3ipaa2lb5bjfcaq7e6s7ebfqqvmxroatoupumbpfvnigxz6vq",
+     "event": "chain/tx/ae73a5c8dec0d5383245ab4c7f262308e9eaa55326795dc027e0cd4b59a40097",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/ae73a5c8dec0d5383245ab4c7f262308e9eaa55326795dc027e0cd4b59a40097\",\"height\":8,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "2.5.bafyreia2j3ipaa2lb5bjfcaq7e6s7ebfqqvmxroatoupumbpfvnigxz6vq",
+     "event": "chain/tx/f686788e36771b63e8426d4b6ac34bccf021e198d68263269263acf542484080",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/f686788e36771b63e8426d4b6ac34bccf021e198d68263269263acf542484080\",\"height\":10,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "2.6.bafyreia2j3ipaa2lb5bjfcaq7e6s7ebfqqvmxroatoupumbpfvnigxz6vq",
+     "event": "chain/tx/b085b02828c57bd83c7bc678f14c06de11007eaa14eeda5447671663d7e4b168",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/b085b02828c57bd83c7bc678f14c06de11007eaa14eeda5447671663d7e4b168\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "13.0.bafyreiexkhscq3jyeluwnzgqiuoclnmhkqed7n4pwm7sw5o6hssttmmpze",
+     "event": "chain/tx/ae73a5c8dec0d5383245ab4c7f262308e9eaa55326795dc027e0cd4b59a40097",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/ae73a5c8dec0d5383245ab4c7f262308e9eaa55326795dc027e0cd4b59a40097\",\"height\":8,\"kind\":\"event\",\"status\":\"mined\"}"
+    }
+   ],
+   "b5b89245defa58dcfcf878ef0db634fb4a637ef3201151aab6e6a419a8beb7ef_0": [
+    {
+     "id": "2.4.bafyreih2h4mqvabj7wuj7rjxf3sefzexgu5zg5c4bp3bjycabcjnckuwda",
+     "event": "chain/tx/f686788e36771b63e8426d4b6ac34bccf021e198d68263269263acf542484080",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/f686788e36771b63e8426d4b6ac34bccf021e198d68263269263acf542484080\",\"height\":10,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "2.5.bafyreih2h4mqvabj7wuj7rjxf3sefzexgu5zg5c4bp3bjycabcjnckuwda",
+     "event": "chain/tx/fda7a7410ef59f46c0388e9b3e5bdd0b04faf5f216ac033b5cadf72bbac3b981",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/fda7a7410ef59f46c0388e9b3e5bdd0b04faf5f216ac033b5cadf72bbac3b981\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "2.6.bafyreih2h4mqvabj7wuj7rjxf3sefzexgu5zg5c4bp3bjycabcjnckuwda",
+     "event": "chain/tx/b5b89245defa58dcfcf878ef0db634fb4a637ef3201151aab6e6a419a8beb7ef",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/b5b89245defa58dcfcf878ef0db634fb4a637ef3201151aab6e6a419a8beb7ef\",\"height\":11,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "13.0.bafyreif2covx7xpkxukcrjqdy22l2rruikxl627btvamy54paewk6culga",
+     "event": "chain/tx/b5b89245defa58dcfcf878ef0db634fb4a637ef3201151aab6e6a419a8beb7ef",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/b5b89245defa58dcfcf878ef0db634fb4a637ef3201151aab6e6a419a8beb7ef\",\"height\":11,\"kind\":\"event\",\"status\":\"mined\"}"
+    }
+   ]
+  },
+  "token-change": {
+   "948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0": [
+    {
+     "id": "2.2.bafyreiheuebch32nlkmhmcbxugquoioowpv3dhrecwdjl222sneddo2j2e",
+     "event": "chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c\",\"height\":5,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "7.0.bafyreiatnkcesxrstmhbon7c22yibwg5nl23gjknrgcsvgilebzetalga4",
+     "event": "chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c\",\"height\":5,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "11.2.bafyreihuwzzeyo4l7f5ubllszimqss3o27vucopwdhk4y54gdvpirwtjl4",
+     "event": "chain/tx/905529f46927e0bdc9da7c049c93889bb0bbe4098e0e61893354b2077b00e3aa",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/905529f46927e0bdc9da7c049c93889bb0bbe4098e0e61893354b2077b00e3aa\",\"height\":4,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "11.3.bafyreihuwzzeyo4l7f5ubllszimqss3o27vucopwdhk4y54gdvpirwtjl4",
+     "event": "chain/tx/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "18.2.bafyreicndqfce7atdlmjg3otqpvpjeaqvii5mppdvvkdvvdoxzbq5ppvde",
+     "event": "amm/output/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5.0",
+     "data": "{\"app\":\"amm\",\"at\":1796122185879,\"bsvReserve\":1000000,\"commissionBps\":10,\"event\":\"amm/output/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5.0\",\"keyId\":\"4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"swaps\":0,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":5000000,\"txid\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "18.3.bafyreicndqfce7atdlmjg3otqpvpjeaqvii5mppdvvkdvvdoxzbq5ppvde",
+     "event": "amm/hop",
+     "data": "{\"app\":\"amm\",\"at\":1796122185879,\"bsvReserve\":1000000,\"commissionBps\":10,\"event\":\"amm/hop\",\"keyId\":\"4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"swaps\":0,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":5000000,\"txid\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "19.0.bafyreievg7b2teye5rciankxjl2xlqt2znqniv3hmvqym6x4echqicfkgq",
+     "event": "chain/tx/d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "22.1.bafyreiawmstimz5oiwbzbbh7ortdcfe5kggyw4jcfp575tmbbqtm5eejyy",
+     "event": "amm/output/d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4.0",
+     "data": "{\"amountIn\":20000,\"amountOut\":97606,\"app\":\"amm\",\"at\":1796122186129,\"bsvReserve\":1019910,\"commissionBps\":10,\"commissionPkh\":\"e13e93c4d1c15865bfa3cd3295a5e45b2a075e8e\",\"event\":\"amm/output/d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4.0\",\"feeCommission\":20,\"feeLp\":60,\"feeValidator\":10,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":1,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4902394,\"txid\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "22.2.bafyreiawmstimz5oiwbzbbh7ortdcfe5kggyw4jcfp575tmbbqtm5eejyy",
+     "event": "amm/hop",
+     "data": "{\"amountIn\":20000,\"amountOut\":97606,\"app\":\"amm\",\"at\":1796122186129,\"bsvReserve\":1019910,\"commissionBps\":10,\"commissionPkh\":\"e13e93c4d1c15865bfa3cd3295a5e45b2a075e8e\",\"event\":\"amm/hop\",\"feeCommission\":20,\"feeLp\":60,\"feeValidator\":10,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":1,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4902394,\"txid\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "23.0.bafyreia2vgbpjv5n7asvwsokifk22ntnwsvqn5kkrwkulido5cb7exsv3a",
+     "event": "chain/tx/bbb7f36aace786b4503127197d52194ca6a06adb80c6fac15948a18c7560a004",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/bbb7f36aace786b4503127197d52194ca6a06adb80c6fac15948a18c7560a004\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "26.1.bafyreiehtkcwxrfunrqhfzqypwh2vmyqzos5koclvppo3jryuev3j3yzjy",
+     "event": "amm/output/bbb7f36aace786b4503127197d52194ca6a06adb80c6fac15948a18c7560a004.0",
+     "data": "{\"amountIn\":40000,\"amountOut\":8217,\"app\":\"amm\",\"at\":1796122186325,\"bsvReserve\":1011693,\"commissionBps\":10,\"commissionPkh\":\"e13e93c4d1c15865bfa3cd3295a5e45b2a075e8e\",\"event\":\"amm/output/bbb7f36aace786b4503127197d52194ca6a06adb80c6fac15948a18c7560a004.0\",\"feeCommission\":40,\"feeLp\":120,\"feeValidator\":20,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"bbb7f36aace786b4503127197d52194ca6a06adb80c6fac15948a18c7560a004_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"sell\",\"swaps\":2,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4942214,\"txid\":\"bbb7f36aace786b4503127197d52194ca6a06adb80c6fac15948a18c7560a004\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "26.2.bafyreiehtkcwxrfunrqhfzqypwh2vmyqzos5koclvppo3jryuev3j3yzjy",
+     "event": "amm/hop",
+     "data": "{\"amountIn\":40000,\"amountOut\":8217,\"app\":\"amm\",\"at\":1796122186325,\"bsvReserve\":1011693,\"commissionBps\":10,\"commissionPkh\":\"e13e93c4d1c15865bfa3cd3295a5e45b2a075e8e\",\"event\":\"amm/hop\",\"feeCommission\":40,\"feeLp\":120,\"feeValidator\":20,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"d3f2d81adf012c444a242ac48971de6a0b1fa947ae8f2e903347c92c363e8aa4_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"bbb7f36aace786b4503127197d52194ca6a06adb80c6fac15948a18c7560a004_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"sell\",\"swaps\":2,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4942214,\"txid\":\"bbb7f36aace786b4503127197d52194ca6a06adb80c6fac15948a18c7560a004\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "27.0.bafyreicqynri74dscc7uhq325klt5wggss3qiokk22lvg5xm4oxq6ashj4",
+     "event": "chain/tx/c59013b834d129905f9b8c1cc75902700ee461563d03b421289eb42247a333bc",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/c59013b834d129905f9b8c1cc75902700ee461563d03b421289eb42247a333bc\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "30.1.bafyreiftiqmrkfuzqw4x7oiwm7hit4zsfixx6hppxf3ks6mjmtqmnct4sa",
+     "event": "amm/hop",
+     "data": "{\"app\":\"amm\",\"at\":1796122186527,\"commissionBps\":10,\"event\":\"amm/hop\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"swaps\":2,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"txid\":\"c59013b834d129905f9b8c1cc75902700ee461563d03b421289eb42247a333bc\",\"type\":\"close\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    }
+   ]
+  },
+  "race5": {
+   "948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0": [
+    {
+     "id": "2.2.bafyreib7egnjahuua7brrhyobqkwg2othuqhldsppt2b56cngnqknsdie4",
+     "event": "chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c\",\"height\":5,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "7.0.bafyreidfgplyoa2hwogaww2f2h7zsm76beoosxq2x6oc7lb2q6gfli6iem",
+     "event": "chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c\",\"height\":5,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "13.2.bafyreieyou5agmts7lozlcod3dcthljpjc3gwhu23wjbmcjkl57h3s66sy",
+     "event": "chain/tx/905529f46927e0bdc9da7c049c93889bb0bbe4098e0e61893354b2077b00e3aa",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/905529f46927e0bdc9da7c049c93889bb0bbe4098e0e61893354b2077b00e3aa\",\"height\":4,\"kind\":\"event\",\"status\":\"mined\"}"
+    },
+    {
+     "id": "13.3.bafyreieyou5agmts7lozlcod3dcthljpjc3gwhu23wjbmcjkl57h3s66sy",
+     "event": "chain/tx/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "20.2.bafyreiflfjml65cx4axoogffizwa5hp56wseshopglz4bgvcrojwzycxga",
+     "event": "amm/output/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5.0",
+     "data": "{\"app\":\"amm\",\"at\":1796122216406,\"bsvReserve\":1000000,\"commissionBps\":10,\"event\":\"amm/output/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5.0\",\"keyId\":\"4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"swaps\":0,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":5000000,\"txid\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "20.3.bafyreiflfjml65cx4axoogffizwa5hp56wseshopglz4bgvcrojwzycxga",
+     "event": "amm/hop",
+     "data": "{\"app\":\"amm\",\"at\":1796122216406,\"bsvReserve\":1000000,\"commissionBps\":10,\"event\":\"amm/hop\",\"keyId\":\"4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"swaps\":0,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":5000000,\"txid\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5\",\"type\":\"deploy\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "21.0.bafyreie5sgvv7zqz2aepatv6pip73miscmgtoz3jcp6qsvuw7hljpfrloa",
+     "event": "chain/tx/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "26.0.bafyreif6zq4wa5oofw7xcgkc37szzikvchh4x2bl3fj2qg4mtquypcofjy",
+     "event": "chain/tx/64bda838c8b7ffd724dcd9d9cbd71cb50f9cab4e13a290b0432bc32f3b3da2da",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/64bda838c8b7ffd724dcd9d9cbd71cb50f9cab4e13a290b0432bc32f3b3da2da\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "29.0.bafyreifgpite2hess533kxlj55wpfjsfdhvincsrglvroexyhzbwxgmbcu",
+     "event": "chain/tx/addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "29.4.bafyreifgpite2hess533kxlj55wpfjsfdhvincsrglvroexyhzbwxgmbcu",
+     "event": "amm/output/addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5.0",
+     "data": "{\"amountIn\":2000,\"amountOut\":9935,\"app\":\"amm\",\"at\":1796122217134,\"bsvReserve\":1001991,\"commissionBps\":10,\"commissionPkh\":\"f9085dd19a756394b2c4b1ad9c4f6ebf8ea5be33\",\"event\":\"amm/output/addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5.0\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":1,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4990065,\"txid\":\"addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "29.5.bafyreifgpite2hess533kxlj55wpfjsfdhvincsrglvroexyhzbwxgmbcu",
+     "event": "amm/hop",
+     "data": "{\"amountIn\":2000,\"amountOut\":9935,\"app\":\"amm\",\"at\":1796122217134,\"bsvReserve\":1001991,\"commissionBps\":10,\"commissionPkh\":\"f9085dd19a756394b2c4b1ad9c4f6ebf8ea5be33\",\"event\":\"amm/hop\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":1,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4990065,\"txid\":\"addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "34.0.bafyreicljyvgldbgflk5ovucckqhexh4jcme3q43kie2lt5cep4huvjuoq",
+     "event": "chain/tx/addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "39.0.bafyreig5b2vytdbydy3hb7z6ouhclrydo7ndpsl3uy6bzz4jzmuvcignjm",
+     "event": "chain/tx/8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "39.3.bafyreig5b2vytdbydy3hb7z6ouhclrydo7ndpsl3uy6bzz4jzmuvcignjm",
+     "event": "amm/output/8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa.0",
+     "data": "{\"amountIn\":2000,\"amountOut\":9895,\"app\":\"amm\",\"at\":1796122217406,\"bsvReserve\":1003982,\"commissionBps\":10,\"commissionPkh\":\"75d60a6c2a14c3601af035f88912a6633b574c98\",\"event\":\"amm/output/8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa.0\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":2,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4980170,\"txid\":\"8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "39.4.bafyreig5b2vytdbydy3hb7z6ouhclrydo7ndpsl3uy6bzz4jzmuvcignjm",
+     "event": "amm/hop",
+     "data": "{\"amountIn\":2000,\"amountOut\":9895,\"app\":\"amm\",\"at\":1796122217406,\"bsvReserve\":1003982,\"commissionBps\":10,\"commissionPkh\":\"75d60a6c2a14c3601af035f88912a6633b574c98\",\"event\":\"amm/hop\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"addf0b337c253be1e5b96addd4ef997c3f9d79fb2267af8f9fe6d4ac693f0ba5_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":2,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4980170,\"txid\":\"8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "44.0.bafyreie3k4fnvlw5fq5rhpxkzywf3uz4mpv2f5ilvsgfkk3aie3rz2dy7m",
+     "event": "chain/tx/8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "49.0.bafyreibvs7c7j5ukat27odmk3mr2t2liifqry7kod7qej4tilip4hfmi3e",
+     "event": "chain/tx/b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "49.3.bafyreibvs7c7j5ukat27odmk3mr2t2liifqry7kod7qej4tilip4hfmi3e",
+     "event": "amm/output/b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c.0",
+     "data": "{\"amountIn\":2000,\"amountOut\":9856,\"app\":\"amm\",\"at\":1796122217688,\"bsvReserve\":1005973,\"commissionBps\":10,\"commissionPkh\":\"4c4d7cc8063fdec481e1079c3afa9b688b9cbbef\",\"event\":\"amm/output/b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c.0\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":3,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4970314,\"txid\":\"b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "49.4.bafyreibvs7c7j5ukat27odmk3mr2t2liifqry7kod7qej4tilip4hfmi3e",
+     "event": "amm/hop",
+     "data": "{\"amountIn\":2000,\"amountOut\":9856,\"app\":\"amm\",\"at\":1796122217688,\"bsvReserve\":1005973,\"commissionBps\":10,\"commissionPkh\":\"4c4d7cc8063fdec481e1079c3afa9b688b9cbbef\",\"event\":\"amm/hop\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"8351540715bd50dbf8b2b550c648d30d46107408cc28db9ad56ecdadc952d0fa_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":3,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4970314,\"txid\":\"b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "54.0.bafyreif2g62pkftuwuiqe2irig3frzj2xbc5g4adujwarzj25xlmqaav2u",
+     "event": "chain/tx/b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "59.0.bafyreig2cpe7uxb4rfad7k4nisv5lwgynwesninwljaetkylgel7xynl3m",
+     "event": "chain/tx/26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "59.3.bafyreig2cpe7uxb4rfad7k4nisv5lwgynwesninwljaetkylgel7xynl3m",
+     "event": "amm/output/26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6.0",
+     "data": "{\"amountIn\":2000,\"amountOut\":9817,\"app\":\"amm\",\"at\":1796122217962,\"bsvReserve\":1007964,\"commissionBps\":10,\"commissionPkh\":\"e02a133432c7d3446f394d291cbb2e9b75c3c8cc\",\"event\":\"amm/output/26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6.0\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":4,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4960497,\"txid\":\"26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "59.4.bafyreig2cpe7uxb4rfad7k4nisv5lwgynwesninwljaetkylgel7xynl3m",
+     "event": "amm/hop",
+     "data": "{\"amountIn\":2000,\"amountOut\":9817,\"app\":\"amm\",\"at\":1796122217962,\"bsvReserve\":1007964,\"commissionBps\":10,\"commissionPkh\":\"e02a133432c7d3446f394d291cbb2e9b75c3c8cc\",\"event\":\"amm/hop\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"b4b7146fa987db120d02372a1f2544567479b0c168f8ce8e4373f89944644e5c_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":4,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4960497,\"txid\":\"26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "64.0.bafyreicwyvy3e2utjp2g3wwmul7k6x5xvjcdekopvaqp47q6sjna2q4c54",
+     "event": "chain/tx/26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "69.0.bafyreihxzigxvqgoyqfev2gcu43utet3nk5rwnpy4qslxsflmjnfvuygey",
+     "event": "chain/tx/604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "69.3.bafyreihxzigxvqgoyqfev2gcu43utet3nk5rwnpy4qslxsflmjnfvuygey",
+     "event": "amm/output/604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4.0",
+     "data": "{\"amountIn\":2000,\"amountOut\":9778,\"app\":\"amm\",\"at\":1796122218192,\"bsvReserve\":1009955,\"commissionBps\":10,\"commissionPkh\":\"56d7fb9b058614c1d23cb47debd561cdbc50e13a\",\"event\":\"amm/output/604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4.0\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":5,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4950719,\"txid\":\"604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "69.4.bafyreihxzigxvqgoyqfev2gcu43utet3nk5rwnpy4qslxsflmjnfvuygey",
+     "event": "amm/hop",
+     "data": "{\"amountIn\":2000,\"amountOut\":9778,\"app\":\"amm\",\"at\":1796122218192,\"bsvReserve\":1009955,\"commissionBps\":10,\"commissionPkh\":\"56d7fb9b058614c1d23cb47debd561cdbc50e13a\",\"event\":\"amm/hop\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"26c8cc21659e027b22ca2ee8a3aa8388ffc11e1a2b288b8451213de2740adab6_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":5,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4950719,\"txid\":\"604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "74.0.bafyreif7k7gcrlcjbuwd55tm6q5vxxoaou6qjdgb3qurw7vyyxtz3zlaqi",
+     "event": "chain/tx/604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "79.0.bafyreic5aasu2yjnv7be7tdy2k3gdemdx7ukwvm6dxfkc6ygomr6xxzbyi",
+     "event": "chain/tx/2a263c1e0c612bc31fb9a9ffaf29b957e1d2aeec66f7c95bf85c477fe93aec98",
+     "data": "{\"app\":\"chain\",\"event\":\"chain/tx/2a263c1e0c612bc31fb9a9ffaf29b957e1d2aeec66f7c95bf85c477fe93aec98\",\"kind\":\"event\",\"status\":\"pending\"}"
+    },
+    {
+     "id": "79.3.bafyreic5aasu2yjnv7be7tdy2k3gdemdx7ukwvm6dxfkc6ygomr6xxzbyi",
+     "event": "amm/output/2a263c1e0c612bc31fb9a9ffaf29b957e1d2aeec66f7c95bf85c477fe93aec98.0",
+     "data": "{\"amountIn\":2000,\"amountOut\":9740,\"app\":\"amm\",\"at\":1796122218454,\"bsvReserve\":1011946,\"commissionBps\":10,\"commissionPkh\":\"1d6e7068a70371d3e8b1d6ee4e463c121f119d6b\",\"event\":\"amm/output/2a263c1e0c612bc31fb9a9ffaf29b957e1d2aeec66f7c95bf85c477fe93aec98.0\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"2a263c1e0c612bc31fb9a9ffaf29b957e1d2aeec66f7c95bf85c477fe93aec98_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":6,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4940979,\"txid\":\"2a263c1e0c612bc31fb9a9ffaf29b957e1d2aeec66f7c95bf85c477fe93aec98\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    },
+    {
+     "id": "79.4.bafyreic5aasu2yjnv7be7tdy2k3gdemdx7ukwvm6dxfkc6ygomr6xxzbyi",
+     "event": "amm/hop",
+     "data": "{\"amountIn\":2000,\"amountOut\":9740,\"app\":\"amm\",\"at\":1796122218454,\"bsvReserve\":1011946,\"commissionBps\":10,\"commissionPkh\":\"1d6e7068a70371d3e8b1d6ee4e463c121f119d6b\",\"event\":\"amm/hop\",\"feeCommission\":2,\"feeLp\":6,\"feeValidator\":1,\"feeVouts\":{\"commission\":4,\"lp\":2,\"validator\":3},\"keyId\":\"604f255e84782d7183e382cccca6f3c140ac51e0b9aeafe9259b705d8d54c7f4_0\",\"kind\":\"event\",\"liquidityFeeBps\":30,\"lpPubKey\":\"03f76a39d05686e34a4420897e359371836145dd3973e3982568b60f8433adde6e\",\"outpoint\":\"2a263c1e0c612bc31fb9a9ffaf29b957e1d2aeec66f7c95bf85c477fe93aec98_0\",\"payoutPkh\":\"dbb28e39316241a2eb5d3591b72ee7acf5df28ad\",\"poolId\":\"fbfef6d50376d28606c1fba6c84a67db40a8a076b11b577cd39b4812a23f17d5_0\",\"side\":\"buy\",\"swaps\":6,\"tokenId\":\"948b532f1de8f7bb148f77da824544fe47b02079e7514d5b6a42856651c5214c_0\",\"tokenReserve\":4940979,\"txid\":\"2a263c1e0c612bc31fb9a9ffaf29b957e1d2aeec66f7c95bf85c477fe93aec98\",\"type\":\"swap\",\"validationFeeBps\":5,\"validatorIdentityKey\":\"03142715675faf8da1ecc4d51e0b9e539fa0d52fdd96ed60dbe99adb15d6b05ad9\"}"
+    }
+   ]
+  }
+ }
+}

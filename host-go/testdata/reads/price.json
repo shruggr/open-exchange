@@ -1,0 +1,789 @@
+{
+ "price": [
+  {
+   "name": "none",
+   "share": null,
+   "pools": [],
+   "value": "null"
+  },
+  {
+   "name": "library: two pools 4e6/8e6 and 6e6/12e6",
+   "share": null,
+   "pools": [
+    {
+     "bsvReserve": "4000000",
+     "tokenReserve": "8000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v",
+     "outpoint": "a:0"
+    },
+    {
+     "bsvReserve": "6000000",
+     "tokenReserve": "12000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v",
+     "outpoint": "b:0"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":100000,\"tokens\":197333},\"sell\":{\"sats\":98666,\"tokens\":200000},\"mid\":{\"sats\":39470057778,\"tokens\":78933200000}}"
+  },
+  {
+   "name": "library: minimums not applied",
+   "share": null,
+   "pools": [
+    {
+     "bsvReserve": "1000000",
+     "tokenReserve": "1000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v",
+     "outpoint": "a:0",
+     "minLegSats": "10000000000"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":10000,\"tokens\":9866},\"sell\":{\"sats\":9866,\"tokens\":10000},\"mid\":{\"sats\":197337956,\"tokens\":197320000}}"
+  },
+  {
+   "name": "library: share 500",
+   "share": "500",
+   "pools": [
+    {
+     "bsvReserve": "1000000",
+     "tokenReserve": "1000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v",
+     "outpoint": "a:0"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":50000,\"tokens\":47460},\"sell\":{\"sats\":47460,\"tokens\":50000},\"mid\":{\"sats\":4752451600,\"tokens\":4746000000}}"
+  },
+  {
+   "name": "library: tiny 50/50 no fee → null",
+   "share": null,
+   "pools": [
+    {
+     "bsvReserve": "50",
+     "tokenReserve": "50",
+     "liquidityFeeBps": "0",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v",
+     "outpoint": "t:0"
+    }
+   ],
+   "value": "null"
+  },
+  {
+   "name": "one pool",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "p0",
+     "bsvReserve": "50001",
+     "tokenReserve": "7000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "25",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":500,\"tokens\":68619},\"sell\":{\"sats\":492,\"tokens\":70000},\"mid\":{\"sats\":68760548,\"tokens\":9606660000}}"
+  },
+  {
+   "name": "ox-accept two",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "x_0",
+     "bsvReserve": "3000000",
+     "tokenReserve": "50000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "25",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "x_0",
+     "bsvReserve": "7000000",
+     "tokenReserve": "60000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "25",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":100000,\"tokens\":1603536},\"sell\":{\"sats\":125280,\"tokens\":1100000},\"mid\":{\"sats\":310890990080,\"tokens\":3527779200000}}"
+  },
+  {
+   "name": "three unequal, order 1",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "c",
+     "bsvReserve": "123457",
+     "tokenReserve": "9876543",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "a",
+     "bsvReserve": "1000003",
+     "tokenReserve": "77777777",
+     "liquidityFeeBps": "25",
+     "validationFeeBps": "5",
+     "commissionBps": "10",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "b",
+     "bsvReserve": "999",
+     "tokenReserve": "1000001",
+     "liquidityFeeBps": "0",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":11244,\"tokens\":1390556},\"sell\":{\"sats\":11225,\"tokens\":886543},\"mid\":{\"sats\":25577280592,\"tokens\":2465575375816}}"
+  },
+  {
+   "name": "three unequal, order 2",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "b",
+     "bsvReserve": "999",
+     "tokenReserve": "1000001",
+     "liquidityFeeBps": "0",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "c",
+     "bsvReserve": "123457",
+     "tokenReserve": "9876543",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "a",
+     "bsvReserve": "1000003",
+     "tokenReserve": "77777777",
+     "liquidityFeeBps": "25",
+     "validationFeeBps": "5",
+     "commissionBps": "10",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":11244,\"tokens\":1390556},\"sell\":{\"sats\":11225,\"tokens\":886543},\"mid\":{\"sats\":25577280592,\"tokens\":2465575375816}}"
+  },
+  {
+   "name": "equal spots, outpoint tie-break",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "z",
+     "bsvReserve": "1000000",
+     "tokenReserve": "2000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "y",
+     "bsvReserve": "1000000",
+     "tokenReserve": "2000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "x",
+     "bsvReserve": "1000000",
+     "tokenReserve": "2000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":30000,\"tokens\":59199},\"sell\":{\"sats\":29598,\"tokens\":60000},\"mid\":{\"sats\":3552172002,\"tokens\":7103880000}}"
+  },
+  {
+   "name": "rounding: 1% of 99 → 0 → 1",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "r",
+     "bsvReserve": "99",
+     "tokenReserve": "99",
+     "liquidityFeeBps": "0",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "null"
+  },
+  {
+   "name": "rounding: 1% exact 100",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "r",
+     "bsvReserve": "100",
+     "tokenReserve": "10000",
+     "liquidityFeeBps": "0",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "null"
+  },
+  {
+   "name": "rounding: odd shares",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "a",
+     "bsvReserve": "333333",
+     "tokenReserve": "777777",
+     "liquidityFeeBps": "1",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "b",
+     "bsvReserve": "666667",
+     "tokenReserve": "222223",
+     "liquidityFeeBps": "1",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "c",
+     "bsvReserve": "101",
+     "tokenReserve": "103",
+     "liquidityFeeBps": "1",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":10001,\"tokens\":22651},\"sell\":{\"sats\":28705,\"tokens\":10001},\"mid\":{\"sats\":750216956,\"tokens\":453065302}}"
+  },
+  {
+   "name": "past 2^53 reserves",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "big",
+     "bsvReserve": "1152921504606846977",
+     "tokenReserve": "2305843009213693955",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "big2",
+     "bsvReserve": "36028797018963968",
+     "tokenReserve": "18014398509481991",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":11889503016258109,\"tokens\":23454748982367822},\"sell\":{\"sats\":20580184224607231,\"tokens\":23238574077231761},\"mid\":{\"sats\":758998151583833279625943711520831,\"tokens\":1090109843379261788974105685589084}}"
+  },
+  {
+   "name": "past 2^64 reserves",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "huge",
+     "bsvReserve": "1000000000000000000000000000000",
+     "tokenReserve": "700000000000000000000000000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":10000000000000000000000000000,\"tokens\":6906674983786566861227864331},\"sell\":{\"sats\":9866678548266524600903452798,\"tokens\":7000000000000000367890792448},\"mid\":{\"sats\":138145941902375969532776162471572661903264434345406348138,\"tokens\":96693449773011941138994366566035268548910110060446744576}}"
+  },
+  {
+   "name": "fees 100 %: m = 0 → null",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "f",
+     "bsvReserve": "1000000",
+     "tokenReserve": "1000000",
+     "liquidityFeeBps": "5000",
+     "validationFeeBps": "3000",
+     "commissionBps": "2000",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "null"
+  },
+  {
+   "name": "fees past 100 %",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "f",
+     "bsvReserve": "1000000",
+     "tokenReserve": "1000000",
+     "liquidityFeeBps": "20000",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "null"
+  },
+  {
+   "name": "one pool m = 0, one fine",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "f",
+     "bsvReserve": "1000000",
+     "tokenReserve": "1000000",
+     "liquidityFeeBps": "10000",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "g",
+     "bsvReserve": "1000000",
+     "tokenReserve": "1000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":20000,\"tokens\":19540},\"sell\":{\"sats\":19540,\"tokens\":20000},\"mid\":{\"sats\":781811600,\"tokens\":781600000}}"
+  },
+  {
+   "name": "zero reserves: BigInt(NaN) thrown",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "z",
+     "bsvReserve": "0",
+     "tokenReserve": "0",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "error": "The number NaN cannot be converted to a BigInt because it is not an integer"
+  },
+  {
+   "name": "zero sats, tokens",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "z",
+     "bsvReserve": "0",
+     "tokenReserve": "1000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "error": "The number NaN cannot be converted to a BigInt because it is not an integer"
+  },
+  {
+   "name": "sats, zero tokens",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "z",
+     "bsvReserve": "1000",
+     "tokenReserve": "0",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "error": "The number NaN cannot be converted to a BigInt because it is not an integer"
+  },
+  {
+   "name": "zero beside a pool",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "z",
+     "bsvReserve": "0",
+     "tokenReserve": "0",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "g",
+     "bsvReserve": "1000000",
+     "tokenReserve": "3000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":10000,\"tokens\":29600},\"sell\":{\"sats\":9866,\"tokens\":30000},\"mid\":{\"sats\":592033600,\"tokens\":1776000000}}"
+  },
+  {
+   "name": "ten pools",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "p9",
+     "bsvReserve": "10000",
+     "tokenReserve": "500000",
+     "liquidityFeeBps": "0",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "p8",
+     "bsvReserve": "17919",
+     "tokenReserve": "486663",
+     "liquidityFeeBps": "10",
+     "validationFeeBps": "5",
+     "commissionBps": "25",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "p7",
+     "bsvReserve": "41676",
+     "tokenReserve": "473326",
+     "liquidityFeeBps": "20",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "p6",
+     "bsvReserve": "81271",
+     "tokenReserve": "459989",
+     "liquidityFeeBps": "0",
+     "validationFeeBps": "5",
+     "commissionBps": "25",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "p5",
+     "bsvReserve": "136704",
+     "tokenReserve": "446652",
+     "liquidityFeeBps": "10",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "p4",
+     "bsvReserve": "207975",
+     "tokenReserve": "433315",
+     "liquidityFeeBps": "20",
+     "validationFeeBps": "5",
+     "commissionBps": "25",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "p3",
+     "bsvReserve": "295084",
+     "tokenReserve": "419978",
+     "liquidityFeeBps": "0",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "p2",
+     "bsvReserve": "398031",
+     "tokenReserve": "406641",
+     "liquidityFeeBps": "10",
+     "validationFeeBps": "5",
+     "commissionBps": "25",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "p1",
+     "bsvReserve": "516816",
+     "tokenReserve": "393304",
+     "liquidityFeeBps": "20",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "p0",
+     "bsvReserve": "651439",
+     "tokenReserve": "379967",
+     "liquidityFeeBps": "0",
+     "validationFeeBps": "5",
+     "commissionBps": "25",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":23569,\"tokens\":463880},\"sell\":{\"sats\":67422,\"tokens\":43998},\"mid\":{\"sats\":32312706222,\"tokens\":40819584480}}"
+  },
+  {
+   "name": "duplicate outpoints, equal spot",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "d",
+     "bsvReserve": "1000",
+     "tokenReserve": "1000",
+     "liquidityFeeBps": "0",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "d",
+     "bsvReserve": "1000",
+     "tokenReserve": "1000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "d",
+     "bsvReserve": "1000",
+     "tokenReserve": "1000",
+     "liquidityFeeBps": "60",
+     "validationFeeBps": "0",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":30,\"tokens\":25},\"sell\":{\"sats\":25,\"tokens\":30},\"mid\":{\"sats\":1525,\"tokens\":1500}}"
+  },
+  {
+   "name": "negative reserve",
+   "share": null,
+   "pools": [
+    {
+     "outpoint": "n",
+     "bsvReserve": "-1000",
+     "tokenReserve": "1000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "error": "The number NaN cannot be converted to a BigInt because it is not an integer"
+  },
+  {
+   "name": "share 0",
+   "share": "0",
+   "pools": [
+    {
+     "outpoint": "s",
+     "bsvReserve": "1000000",
+     "tokenReserve": "1000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "null"
+  },
+  {
+   "name": "share 10000",
+   "share": "10000",
+   "pools": [
+    {
+     "outpoint": "s",
+     "bsvReserve": "1000000",
+     "tokenReserve": "1000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    },
+    {
+     "outpoint": "t",
+     "bsvReserve": "2000000",
+     "tokenReserve": "1000000",
+     "liquidityFeeBps": "30",
+     "validationFeeBps": "5",
+     "commissionBps": "0",
+     "validatorIdentityKey": "v"
+    }
+   ],
+   "value": "{\"buy\":{\"sats\":3000000,\"tokens\":1026891},\"sell\":{\"sats\":1540337,\"tokens\":2000000},\"mid\":{\"sats\":7581758202267,\"tokens\":4107564000000}}"
+  }
+ ],
+ "merge": [
+  {
+   "name": "two listed, no past",
+   "row": "{\"tokenId\":\"A\",\"lastTradePrice\":null,\"lastTradeAt\":null}",
+   "pools": "[{\"poolId\":\"x_0\",\"outpoint\":\"x_0\",\"bsvReserve\":3000000,\"tokenReserve\":50000000,\"liquidityFeeBps\":30,\"validationFeeBps\":5,\"commissionBps\":25,\"validatorIdentityKey\":\"02aa\",\"validatorPeerId\":\"p\",\"swaps\":0},{\"poolId\":\"x_0\",\"outpoint\":\"x_0\",\"bsvReserve\":7000000,\"tokenReserve\":60000000,\"liquidityFeeBps\":30,\"validationFeeBps\":5,\"commissionBps\":25,\"validatorIdentityKey\":\"02aa\",\"validatorPeerId\":\"p\",\"swaps\":0}]",
+   "then1h": null,
+   "then24h": null,
+   "value": "{\"tokenId\":\"A\",\"lastTradePrice\":null,\"change1h\":null,\"change24h\":null,\"lastTradeAt\":null,\"tvlSats\":10000000,\"tvlTokens\":110000000,\"pools\":2,\"price\":{\"sats\":310890990080,\"tokens\":3527779200000},\"buyPrice\":{\"sats\":100000,\"tokens\":1603536},\"sellPrice\":{\"sats\":125280,\"tokens\":1100000}}"
+  },
+  {
+   "name": "none listed, a past",
+   "row": "{\"tokenId\":\"A\",\"lastTradePrice\":null,\"lastTradeAt\":null}",
+   "pools": "[]",
+   "then1h": "{\"sats\":1,\"tokens\":1}",
+   "then24h": null,
+   "value": "{\"tokenId\":\"A\",\"lastTradePrice\":null,\"change1h\":null,\"change24h\":null,\"lastTradeAt\":null,\"tvlSats\":0,\"tvlTokens\":0,\"pools\":0,\"price\":null,\"buyPrice\":null,\"sellPrice\":null}"
+  },
+  {
+   "name": "two listed, the past 9/10 of now",
+   "row": "{\"tokenId\":\"A\",\"lastTradePrice\":null,\"lastTradeAt\":null}",
+   "pools": "[{\"poolId\":\"x_0\",\"outpoint\":\"x_0\",\"bsvReserve\":3000000,\"tokenReserve\":50000000,\"liquidityFeeBps\":30,\"validationFeeBps\":5,\"commissionBps\":25,\"validatorIdentityKey\":\"02aa\",\"validatorPeerId\":\"p\",\"swaps\":0},{\"poolId\":\"x_0\",\"outpoint\":\"x_0\",\"bsvReserve\":7000000,\"tokenReserve\":60000000,\"liquidityFeeBps\":30,\"validationFeeBps\":5,\"commissionBps\":25,\"validatorIdentityKey\":\"02aa\",\"validatorPeerId\":\"p\",\"swaps\":0}]",
+   "then1h": "{\"sats\":2798018910720,\"tokens\":35277792000000}",
+   "then24h": "{\"sats\":2798018910720,\"tokens\":35277792000000}",
+   "value": "{\"tokenId\":\"A\",\"lastTradePrice\":null,\"change1h\":1111,\"change24h\":1111,\"lastTradeAt\":null,\"tvlSats\":10000000,\"tvlTokens\":110000000,\"pools\":2,\"price\":{\"sats\":310890990080,\"tokens\":3527779200000},\"buyPrice\":{\"sats\":100000,\"tokens\":1603536},\"sellPrice\":{\"sats\":125280,\"tokens\":1100000}}"
+  },
+  {
+   "name": "a full instance row, past 2^53",
+   "row": "{\"tokenId\":\"B\",\"lastTradePrice\":{\"sats\":7,\"tokens\":3},\"volume24hSats\":10,\"volume24hTokens\":20,\"buys24h\":1,\"sells24h\":2,\"lastTradeAt\":1793000000000,\"volumeSats\":1152921504606846976,\"volumeTokens\":5,\"trades\":3}",
+   "pools": "[{\"poolId\":\"x_0\",\"outpoint\":\"x_0\",\"bsvReserve\":1152921504606846976,\"tokenReserve\":576460752303423488,\"liquidityFeeBps\":30,\"validationFeeBps\":5,\"commissionBps\":25,\"validatorIdentityKey\":\"02aa\",\"validatorPeerId\":\"p\",\"swaps\":0},{\"poolId\":\"x_0\",\"outpoint\":\"x_0\",\"bsvReserve\":5,\"tokenReserve\":7,\"liquidityFeeBps\":30,\"validationFeeBps\":5,\"commissionBps\":25,\"validatorIdentityKey\":\"02aa\",\"validatorPeerId\":\"p\",\"swaps\":0}]",
+   "then1h": "{\"sats\":1,\"tokens\":3}",
+   "then24h": "{\"sats\":5,\"tokens\":1}",
+   "value": "{\"tokenId\":\"B\",\"lastTradePrice\":{\"sats\":7,\"tokens\":3},\"change1h\":50007,\"change24h\":-5999,\"volume24hSats\":10,\"volume24hTokens\":20,\"buys24h\":1,\"sells24h\":2,\"lastTradeAt\":1793000000000,\"tvlSats\":1152921504606846981,\"tvlTokens\":576460752303423495,\"pools\":2,\"volumeSats\":1152921504606846976,\"volumeTokens\":5,\"trades\":3,\"price\":{\"sats\":130841419619460998930598477679146,\"tokens\":65412431818236998963187857575200},\"buyPrice\":{\"sats\":11529215046068469,\"tokens\":5673624054791400},\"sellPrice\":{\"sats\":11347248109582801,\"tokens\":5764607523034234}}"
+  },
+  {
+   "name": "a row with more fields",
+   "row": "{\"7\":\"index\",\"tokenId\":\"B\",\"lastTradePrice\":{\"sats\":7,\"tokens\":3},\"volume24hSats\":10,\"volume24hTokens\":20,\"buys24h\":1,\"sells24h\":2,\"lastTradeAt\":1793000000000,\"volumeSats\":1152921504606846976,\"volumeTokens\":5,\"trades\":3,\"extra\":\"kept\"}",
+   "pools": "[{\"poolId\":\"x_0\",\"outpoint\":\"x_0\",\"bsvReserve\":1000000,\"tokenReserve\":1000000,\"liquidityFeeBps\":30,\"validationFeeBps\":5,\"commissionBps\":25,\"validatorIdentityKey\":\"02aa\",\"validatorPeerId\":\"p\",\"swaps\":0}]",
+   "then1h": "{\"sats\":0,\"tokens\":1}",
+   "then24h": null,
+   "value": "{\"7\":\"index\",\"tokenId\":\"B\",\"lastTradePrice\":{\"sats\":7,\"tokens\":3},\"change1h\":0,\"change24h\":null,\"volume24hSats\":10,\"volume24hTokens\":20,\"buys24h\":1,\"sells24h\":2,\"lastTradeAt\":1793000000000,\"tvlSats\":1000000,\"tvlTokens\":1000000,\"pools\":1,\"volumeSats\":1152921504606846976,\"volumeTokens\":5,\"trades\":3,\"extra\":\"kept\",\"price\":{\"sats\":196864964,\"tokens\":196840000},\"buyPrice\":{\"sats\":10000,\"tokens\":9842},\"sellPrice\":{\"sats\":9842,\"tokens\":10000}}"
+  },
+  {
+   "name": "reserves as strings, fees as floats",
+   "row": "{\"tokenId\":\"A\",\"lastTradePrice\":null,\"lastTradeAt\":null}",
+   "pools": "[{\"poolId\":\"x_0\",\"outpoint\":\"x_0\",\"bsvReserve\":\"1000000\",\"tokenReserve\":\" 2000000 \",\"liquidityFeeBps\":30.5,\"validationFeeBps\":5,\"commissionBps\":25,\"validatorIdentityKey\":\"02aa\",\"validatorPeerId\":\"p\",\"swaps\":0},{\"poolId\":\"x_0\",\"outpoint\":\"x_0\",\"bsvReserve\":1000000,\"tokenReserve\":16,\"liquidityFeeBps\":30,\"validationFeeBps\":5,\"commissionBps\":\"25\",\"validatorIdentityKey\":\"02aa\",\"validatorPeerId\":\"p\",\"swaps\":0}]",
+   "then1h": null,
+   "then24h": null,
+   "value": "{\"tokenId\":\"A\",\"lastTradePrice\":null,\"change1h\":null,\"change24h\":null,\"lastTradeAt\":null,\"tvlSats\":2000000,\"tvlTokens\":2000016,\"pools\":2,\"price\":{\"sats\":39666566000,\"tokens\":1564000000},\"buyPrice\":{\"sats\":20000,\"tokens\":39100},\"sellPrice\":{\"sats\":1004260,\"tokens\":20000}}"
+  },
+  {
+   "name": "zero reserves: the engine throws",
+   "row": "{\"tokenId\":\"A\",\"lastTradePrice\":null,\"lastTradeAt\":null}",
+   "pools": "[{\"poolId\":\"x_0\",\"outpoint\":\"x_0\",\"bsvReserve\":0,\"tokenReserve\":0,\"liquidityFeeBps\":30,\"validationFeeBps\":5,\"commissionBps\":25,\"validatorIdentityKey\":\"02aa\",\"validatorPeerId\":\"p\",\"swaps\":0}]",
+   "then1h": null,
+   "then24h": null,
+   "error": "The number NaN cannot be converted to a BigInt because it is not an integer"
+  }
+ ],
+ "changes": [
+  {
+   "then": [
+    "2",
+    "1"
+   ],
+   "now": [
+    "1",
+    "1"
+   ],
+   "bps": "-5000"
+  },
+  {
+   "then": [
+    "1",
+    "1"
+   ],
+   "now": [
+    "2",
+    "1"
+   ],
+   "bps": "10000"
+  },
+  {
+   "then": [
+    "3",
+    "7"
+   ],
+   "now": [
+    "5",
+    "11"
+   ],
+   "bps": "606"
+  },
+  {
+   "then": [
+    "0",
+    "1"
+   ],
+   "now": [
+    "1",
+    "1"
+   ],
+   "bps": "0"
+  },
+  {
+   "then": [
+    "1",
+    "1"
+   ],
+   "now": [
+    "0",
+    "5"
+   ],
+   "bps": "-10000"
+  },
+  {
+   "then": [
+    "-5",
+    "3"
+   ],
+   "now": [
+    "7",
+    "2"
+   ],
+   "bps": "-31000"
+  },
+  {
+   "then": [
+    "1180591620717411303424",
+    "3"
+   ],
+   "now": [
+    "1180591620717411303425",
+    "3"
+   ],
+   "bps": "0"
+  }
+ ]
+}
