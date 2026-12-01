@@ -14,7 +14,7 @@
 //                                        image discovery, both owned by the host's key (the first wallet to
 //                                        claim swap on Settings becomes its admin: amm.admin, not root);
 //                                        discovery's topic tm_color and lookup ls_color registered by root's
-//                                        messages. Everything else is a per-network default in skein's host
+//                                        requests (skein next: /1color/register, /1color/registerLookup). Everything else is a per-network default in skein's host
 //                                        (the overlay's bootstrap peer, the Arcade and its token)
 //
 // Open Exchange runs ONE key (skein#160, SKEIN_KEY_FILE): it owns every instance it makes, swap too (0.5.0;
@@ -25,7 +25,6 @@ import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exchange, DISCOVERY, DISCOVERY_TOPICS, SWAP } from "./exchange.ts";
 import { Relay } from "./relay.ts";
-import { Door } from "./door.ts";
 import { Pools } from "./pools.ts";
 import { Analytics, ANALYTICS_FILE } from "./analytics.ts";
 import { IMAGES_DIR, load, skein, skeinVersion, type Router, type Skein, type StampMod } from "./skein.ts";
@@ -40,15 +39,19 @@ const USAGE = `usage:
                                         on Settings becomes its admin), discovery's tm_color / ls_color registered
 settings: $SKEIN_HOME/host.env (every SKEIN_* line; the environment wins), as skein-host's. Nothing needs setting`;
 
-/** The settings, host.env under the environment, with this repository's images. */
-export function settings(sk: Skein, given: Env): Env {
+/**
+ * The settings, host.env under the environment, with this repository's images. `o.imagesDir` (tests only; skein next,
+ * plan-ox-port Q2: a test writes its own images folder naming the apps' folders) replaces the package's images.
+ */
+export function settings(sk: Skein, given: Env, o: { imagesDir?: string } = {}): Env {
   const vars = sk.hostenv.withHostEnv(given.vars);
-  if (vars.SKEIN_IMAGES_DIR && vars.SKEIN_IMAGES_DIR !== IMAGES_DIR) given.out(`open-exchange: SKEIN_IMAGES_DIR ${vars.SKEIN_IMAGES_DIR} → ${IMAGES_DIR} (Open Exchange's images are its own)`);
-  vars.SKEIN_IMAGES_DIR = IMAGES_DIR;
+  const images = o.imagesDir ?? IMAGES_DIR;
+  if (vars.SKEIN_IMAGES_DIR && vars.SKEIN_IMAGES_DIR !== images) given.out(`open-exchange: SKEIN_IMAGES_DIR ${vars.SKEIN_IMAGES_DIR} → ${images} (Open Exchange's images are its own)`);
+  vars.SKEIN_IMAGES_DIR = images;
   return { ...given, vars };
 }
 
-/** The host's key: one-key mode only (its identity owns every instance; its wallet signs root's messages). */
+/** The host's key: one-key mode only (its identity owns every instance; its wallet signs root's requests). */
 function hostKey(sk: Skein, vars: Vars) {
   if (!sk.signer.oneKeySetting(vars)) throw new Error("Open Exchange runs one key: set SKEIN_KEY_FILE in host.env (the first run writes it into a new host.env)");
   const signer = sk.signer.signerOf(vars, sk.hostenv.homeOf(vars));
@@ -90,16 +93,14 @@ export async function startExchange(sk: Skein, env: Env, o: { router?: Record<st
   // skein 0.3.2: the hook is offered EVERY method, and `req.signal` fires when the client closes before the answer.
   // The reads below are GETs only: a POST to one of their routes is forwarded to the instance as before.
   let relay: Relay | undefined;
-  // 0.21.0: POST /submit, the host's own door (door.ts): the verdict event answers it.
-  let door: Door | undefined;
+  // skein next (plan-ox-port D.4): no host door for POST /submit — the host routes a bare /submit by X-Topics to the
+  // instance, whose image's root row `/submit` (chain.beef + the overlay's admits) answers STEAK at its door.
   const appRead = async (h: string, route: string, url: URL, req: Parameters<Pools["appRead"]>[3]) =>
     (await relay?.route(h, route, req, req.signal)) ??
-    (await door?.route(h, route, req, req.signal)) ??
     (req.method !== "GET" ? undefined : await pools?.appRead(h, route, url, req));
   const host = await sk.cli.runHost(db, env, { router: { ...o.router, appRead } });
   const log = (l: string) => env.out(`[open-exchange] ${l}`);
   pools = new Pools(host.router, log, sk.cid.decode, analytics);
-  door = new Door(host.router, log);
   relay = new Relay({ router: host.router, sk, log });
   const pl = pools;
   ex = new Exchange({ sk, router: host.router, hostKey: key.identity, hostWallet: key.wallet, log, ...(o.swapAppDir ? { swapAppDir: o.swapAppDir } : {}), ...(o.imagesDir ? { imagesDir: o.imagesDir } : {}) });
@@ -173,14 +174,17 @@ function defaultHostEnv(home: string, network: string): string {
 
 export interface FirstRun { made: string[]; failed?: boolean }
 
+/** discovery's register rows (skein-1color next: role root, body dag-cbor {topic, program} / {service, program, topics?}). */
+export const DISCOVERY_REGISTER = "/1color/register";
+export const DISCOVERY_REGISTER_LOOKUP = "/1color/registerLookup";
+
 /**
  * What a new home lacks, made before the host serves (the first run; a no-op where everything exists):
  * host.env and the one key when absent (never overwritten), then — only when swap or discovery is
- * missing — a short host of its own (the headers tracker and cron off: it only makes
- * instances, as `setup` did; its runHost makes the host skein, as every start lacking one does) that makes
- * them, owned by the host's key, registers discovery's names, and stops. Its log is kept to a few lines; errors are said.
+ * missing — a short host of its own (the headers tracker off: it only makes instances, as `setup` did) that makes
+ * them, owned by the host's key, registers discovery's names by root's requests, and stops. Its log is kept to a few lines; errors are said.
  */
-export async function firstRun(sk: Skein, given: Env): Promise<FirstRun> {
+export async function firstRun(sk: Skein, given: Env, o: { imagesDir?: string } = {}): Promise<FirstRun> {
   const home = sk.hostenv.homeOf(given.vars);
   const made: string[] = [];
   mkdirSync(home, { recursive: true });
@@ -190,7 +194,7 @@ export async function firstRun(sk: Skein, given: Env): Promise<FirstRun> {
     writeFileSync(envFile, defaultHostEnv(home, network), { mode: 0o600 });
     made.push(`settings ${envFile} (network ${network})`);
   }
-  const env = settings(sk, { ...given, out: () => {} });
+  const env = settings(sk, { ...given, out: () => {} }, o);
   const keyFile = env.vars.SKEIN_KEY_FILE;
   if (keyFile && !existsSync(keyFile)) {
     writeFileSync(keyFile, `${randomBytes(32).toString("hex")}\n`, { mode: 0o600 });
@@ -201,7 +205,7 @@ export async function firstRun(sk: Skein, given: Env): Promise<FirstRun> {
   const say = (l: string) => given.out(`open-exchange: ${l}`);
   {
     const db = new sk.instances.HostDb(join(home, "host.db"));
-    const missing = !db.get(SWAP) || !db.get(DISCOVERY); // the host skein: runHost makes it on any start that lacks it
+    const missing = !db.get(SWAP) || !db.get(DISCOVERY);
     db.close();
     if (!missing) {
       for (const m of made) say(`made ${m}`);
@@ -218,12 +222,12 @@ export async function firstRun(sk: Skein, given: Env): Promise<FirstRun> {
   // The headers tracker stays off here: this host only makes instances; the run after it syncs the chain (and fills theirs).
   // Its own log is not shown (the run that follows prints the host's); its errors are.
   const quiet: Env = { ...env, out: (l) => { if (/Arcade callback token made/.test(l)) given.out(l); }, err: given.err };
-  const host = await sk.cli.runHost(db, { ...quiet, vars: { ...env.vars, SKEIN_TERANODE: "off" } }, { router: { cron: false } });
+  const host = await sk.cli.runHost(db, { ...quiet, vars: { ...env.vars, SKEIN_TERANODE: "off" } });
   const r = host.router;
   const ex = new Exchange({ sk, router: r, hostKey: key.identity, hostWallet: key.wallet, log: () => {} });
   try {
     // swap: the Settings and Swap pages, the admin's decisions (image swap), born owned by the host's key (0.5.0):
-    // the host can always update its pages; the first wallet to claim it (the app's box amm/claim) is granted amm.admin.
+    // the host can always update its pages; the first wallet to claim it (the app's row /amm/claim) is granted amm.admin.
     if (!db.get(SWAP)) {
       await r.createInstance(SWAP, key.identity, { image: "swap", owned: true });
       made.push(`${SWAP} (the pages; owned by the host's key, unclaimed)`);
@@ -236,9 +240,9 @@ export async function firstRun(sk: Skein, given: Env): Promise<FirstRun> {
     if (!db.get(DISCOVERY)) { await r.createInstance(DISCOVERY, key.identity, { image: "discovery", owned: true, topics: DISCOVERY_TOPICS }); made.push(`${DISCOVERY} (owned by the host's key)`); }
     if (db.get(DISCOVERY)!.status === "enabled") {
       const read = async (p: string) => { const x = await r.dispatch({ method: "GET", url: `${r.origin()}/@${DISCOVERY}/1color/${p}`, headers: {}, body: new Uint8Array() }); return x.status === 200 ? JSON.parse(new TextDecoder().decode(x.body)) as Record<string, unknown> : {}; };
-      if (!("tm_color" in await read("listTopicManagers"))) await ex.rootMessage(DISCOVERY, "1color/register", { fn: "register", args: { topic: "tm_color", program: "color-topic" } });
+      if (!("tm_color" in await read("listTopicManagers"))) await ex.rootRequest(DISCOVERY, DISCOVERY_REGISTER, { topic: "tm_color", program: "color-topic" });
       await r.settled();
-      if (!("ls_color" in await read("listLookupServiceProviders"))) await ex.rootMessage(DISCOVERY, "1color/register", { fn: "registerLookup", args: { service: "ls_color", program: "color-lookup", topics: ["tm_color"] } });
+      if (!("ls_color" in await read("listLookupServiceProviders"))) await ex.rootRequest(DISCOVERY, DISCOVERY_REGISTER_LOOKUP, { service: "ls_color", program: "color-lookup", topics: ["tm_color"] });
       await r.settled();
       const tm = await read("listTopicManagers"), ls = await read("listLookupServiceProviders");
       made.push(`${DISCOVERY}'s ${[...Object.keys(tm), ...Object.keys(ls)].join(" and ") || "nothing"} registered`);

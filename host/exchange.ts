@@ -6,20 +6,23 @@
 //
 //   amm/token/<tokenId> {state: enabled, tokenId, beef, terms?, market?}   no instance <tokenId>: one from the image `token`,
 //       born owned by the host's key (#164), routed by [tm_color_<id>, ls_color_<id>, ls_amm_<id>],
-//       created DISABLED; the deploy fed in as the event {kind: "deploy", beef} in amm/deploy (the
-//       door checks the BEEF, #121); admitted → published (enabled), then `terms` and `market` as
-//       root's messages (signed by the host's key) into amm/validator and amm/amm-p2p; refused at
-//       the door → the instance left disabled (0.21.0: skein has no instance removal; an enable with a
-//       good BEEF feeds it).
+//       created DISABLED; the deploy fed in as the event amm/deploy {kind: "deploy", beef} (skein next:
+//       its row's check amm.amm-setup.deployCheck hands the BEEF to the chain app's validate; the chain
+//       stage records it; the step registers the token's topic and lookups), then the deploy BEEF
+//       delivered to the instance's /amm/sync (the registered topic judges it), then started (enabled,
+//       routed by its three names), then `terms` and `market` as root's requests (signed by the host's
+//       key) to /amm/validator and /amm/market; refused at its check → the instance left disabled
+//       (skein has no instance removal; an enable with a good BEEF feeds it).
 //       An instance there already: started if stopped, its deploy fed in if it has no token yet.
 //   amm/token/<tokenId> {state: disabled, tokenId}   the instance stopped (disabled; its libp2p node left). Not removed.
 //   amm/token-terms/<tokenId> {tokenId, terms}  (0.12.0; 0.14.0 terms may carry minLegSats) root's terms for one token: sent to its instance as root's
-//       `terms` message into amm/validator (`terms` a map, or null = market only), as at creation. No
+//       `terms` request to /amm/validator (`terms` a map, or null = market only), as at creation. No
 //       instance: logged, nothing else. Not replayed at start: the instance keeps its own amm/terms.
 //   amm/discovery {on}           the instance `discovery` (made on the first run) started / stopped.
 //   amm/claim {claimant}         (0.5.0) the first wallet's claim on swap: the role `amm.admin` granted to
-//       the claimant on swap by root's `grant` (the host's key is root on swap: swap is born owned by
-//       it); the claimant configures (the box amm/admin), it is not root. Already granted: nothing sent.
+//       the claimant on swap by root's request to /kernel/grant (the host's key is root on swap: swap is born
+//       owned by it); the claimant configures (/amm/configure, role amm.admin), it is not root — and root
+//       does not pass amm.admin's row (skein next). Already granted: nothing sent.
 //
 // At start (0.5.0), before the reconcile: the packaged swap app (apps/swap) installed into swap when its
 // version differs from the installed one (swap's head amm/app), as the host's key (root) — the pages
@@ -31,6 +34,8 @@
 // appTarball, checked against its tree id) when the instance's installed app of that name is not that tree — when
 // the packaged version differs from the installed one (its head <app>/app), as root (the host's key), as the swap
 // app's. (0.21.0: no reindex — the overlay has none since 0.24.0; an instance's index is the kernel's.)
+// skein next (plan-ox-port Q2): the images name their apps by folder until release, so this updates nothing
+// (`imageEntries` reads only {url, hash} entries); swap's own app (a folder, apps/swap) still updates.
 //
 // Each reaction is idempotent and logged; they run one at a time, in the order handed over.
 import { readFileSync } from "node:fs";
@@ -43,7 +48,7 @@ export const DISCOVERY = "discovery";
 /** The swap app's name: the events are its (the record's `app`, the kernel's). */
 export const SWAP_APP = "amm";
 export const TOKEN_IMAGE = "token";
-/** The role swap's claimant is granted (the swap app's role admin, which gates the box amm/admin). */
+/** The role swap's claimant is granted (the swap app's role admin, which gates its row /amm/configure). */
 export const ADMIN_ROLE = `${SWAP_APP}.admin`;
 const KEY = /^0[23][0-9a-f]{64}$/;
 const TOKEN_ID = /^[0-9a-f]{64}_\d+$/;
@@ -53,6 +58,14 @@ export const TOKEN_EVENT = `${SWAP_APP}/token/`;
 export const TERMS_EVENT = `${SWAP_APP}/token-terms/`;
 export const DISCOVERY_EVENT = `${SWAP_APP}/discovery`;
 export const CLAIM_EVENT = `${SWAP_APP}/claim`;
+
+/** The kernel's grant row (skein's default image: role root). */
+export const GRANT_PATH = "/kernel/grant";
+/** The token instance's rows the host speaks to (skein-amm next): the deploy event, the sync row, root's terms and market. */
+export const DEPLOY_EVENT = "amm/deploy";
+export const SYNC_PATH = "/amm/sync";
+export const VALIDATOR_PATH = "/amm/validator";
+export const MARKET_PATH = "/amm/market";
 
 export const tokenTopics = (id: string) => [`tm_color_${id}`, `ls_color_${id}`, `ls_amm_${id}`];
 export const DISCOVERY_TOPICS = ["tm_color", "ls_color"];
@@ -65,7 +78,7 @@ type Market = { minCommissionBps: number };
 export interface ExchangeOptions {
   sk: Skein;
   router: Router;
-  /** The host's key (one-key mode): its identity (hex) owns every instance; its wallet signs root's messages. */
+  /** The host's key (one-key mode): its identity (hex) owns every instance; its wallet signs root's requests. */
   hostKey: string;
   hostWallet: import("@dcasegr/skein/dist/host/signer.js").Signer extends { wallet(h: string): infer W } ? W : never;
   log(line: string): void;
@@ -92,13 +105,6 @@ export class Exchange {
 
   private get r(): Router { return this.o.router; }
   private say(line: string): void { this.o.log(line); }
-  /** The router's private parts this host reuses (the instance manager's start/stop, the host chain's start event). */
-  private get internals(): {
-    manage(box: string, b: Rec): Promise<Rec>;
-    chainBirth(handle: string): Promise<void>;
-    queues: Map<string, Promise<unknown>>;
-  } { return this.r as unknown as never; }
-
   /**
    * 0.21.0: swap's facts, followed from swap's event index (skein >= 0.5.0) instead of `appEvent` (which hands the
    * host EVERY instance's events): the names under the swap app's own `amm/`, from NOW (what is already there the
@@ -192,13 +198,13 @@ export class Exchange {
     this.say(`discovery-${on ? "on" : "off"}: ${DISCOVERY} ${on ? "started" : "stopped"}`);
   }
 
-  /** swap's claim: the claimant granted amm.admin on swap (root's `grant`, signed by the host's key). */
+  /** swap's claim: the claimant granted amm.admin on swap (root's request to /kernel/grant, signed by the host's key). */
   async claimed(rec: Rec): Promise<void> {
     const k = typeof rec.claimant === "string" ? rec.claimant.toLowerCase() : "";
     if (!KEY.test(k)) { this.say(`claimed: ${JSON.stringify(rec.claimant)} is not an identity key: ignored`); return; }
     if ((await this.holders(SWAP, ADMIN_ROLE)).includes(k)) { this.say(`claimed: ${k.slice(0, 8)}… holds ${ADMIN_ROLE} on ${SWAP} already`); return; }
     if (!(await this.holders(SWAP, "root")).includes(this.o.hostKey)) { this.say(`claimed: ${k.slice(0, 8)}… claimed ${SWAP}, but the host's key is not root on ${SWAP} (an install made by 0.3.0–0.4.5): ${ADMIN_ROLE} NOT granted`); return; }
-    await this.rootMessage(SWAP, "grant", { op: "add", role: ADMIN_ROLE, principal: Uint8Array.from(Buffer.from(k, "hex")) });
+    await this.rootRequest(SWAP, GRANT_PATH, { op: "add", role: ADMIN_ROLE, principal: Uint8Array.from(Buffer.from(k, "hex")) });
     this.say(`claimed: ${ADMIN_ROLE} on ${SWAP} granted to ${k}`);
   }
 
@@ -224,8 +230,8 @@ export class Exchange {
 
   /**
    * The packaged swap app into swap when its version differs from the installed one: planned as
-   * `skein install` plans (planInstallApp: objects, the head amm/app, dispatch, start) over swap's store,
-   * each message sent as root's (the host's key). Queued; logged.
+   * `skein install` plans (planInstallApp: objects, the head amm/app, the rows, the grants) over swap's store,
+   * each request sent as root's (the host's key). Queued; logged.
    */
   updateSwap(): Promise<void> {
     return this.enqueue("swap pages", async () => {
@@ -239,14 +245,14 @@ export class Exchange {
         return;
       }
       const n = await this.installTree(SWAP, SWAP_APP, await this.o.sk.install.readApp(dir), want);
-      this.say(`swap: pages updated to ${want} (from ${have ?? "none"}; ${n} messages as root)`);
+      this.say(`swap: pages updated to ${want} (from ${have ?? "none"}; ${n} requests as root)`);
     });
   }
 
   /**
    * An app's tree into an instance in place: planned as `skein install` plans (planInstallApp: objects, the head
-   * <app>/app, dispatch, start) over the instance's store, each message sent as root's (the host's key); until the
-   * head <app>/app names `want` (120 s). → the messages sent.
+   * <app>/app, the rows, the grants) over the instance's store, each request sent as root's (the host's key); until
+   * the head <app>/app names `want` (120 s). → the requests sent.
    */
   private async installTree(handle: string, app: string, tree: Packaged["tree"], want: string): Promise<number> {
     const sk = this.o.sk;
@@ -254,14 +260,14 @@ export class Exchange {
     const st = sk.stores.openStoreFile(sk.indexStore.storeSpec(row), { readOnly: true });
     let plan;
     try { plan = await sk.admin.planInstallApp(tree, await sk.install.instanceView(st as never), { modules: sk.boot.wasmDirObjects(sk.boot.WASM_DIR) }); } finally { st.close(); }
-    for (const m of plan.messages) await this.rootMessage(handle, m.box, m.body as Rec);
+    for (const q of plan.requests) await this.rootRequest(handle, q.path, q.body as Rec);
     for (const end = Date.now() + 120_000; ;) {
       await this.r.loaded.get(handle)?.kernel.idle().catch(() => {});
       if ((await this.installedApp(handle, app)).version === want) break;
-      if (Date.now() > end) throw new Error(`${handle}: ${app}/app is not ${want} 120 s after the install (${plan.messages.length} messages sent; its log says why)`);
+      if (Date.now() > end) throw new Error(`${handle}: ${app}/app is not ${want} 120 s after the install (${plan.requests.length} requests sent; its log says why)`);
       await new Promise((r) => setTimeout(r, 200));
     }
-    return plan.messages.length;
+    return plan.requests.length;
   }
 
   // ---------------------------------------------------------------- the managed instances' apps (0.20.1)
@@ -341,18 +347,18 @@ export class Exchange {
       const have = await this.installedApp(h, p.app);
       if (have.version === p.version) continue;
       const n = await this.installTree(h, p.app, p.tree, p.version);
-      this.say(`${h}: ${p.app} updated to ${p.version} (from ${have.version ?? "none"}; ${n} messages as root)`);
+      this.say(`${h}: ${p.app} updated to ${p.version} (from ${have.version ?? "none"}; ${n} requests as root)`);
     }
   }
 
-  /** Start (publish) an instance: the instance manager's start, reused (routed by `topics`). */
+  /** Start (publish) an instance: the router's startInstance (enabled, routed by `topics`). */
   private async start(handle: string, topics: string[]): Promise<void> {
-    await this.internals.manage.call(this.r, "start", { handle, topics });
+    await this.r.startInstance(handle, { topics });
   }
 
-  /** Stop an instance: the instance manager's stop, reused (disabled, its kernel stopped, off its libp2p node). */
+  /** Stop an instance: the router's stopInstance (disabled, its kernel stopped, off its libp2p node). */
   private async stop(handle: string): Promise<void> {
-    await this.internals.manage.call(this.r, "stop", { handle });
+    await this.r.stopInstance(handle);
   }
 
   /** Whether the token instance holds its token (amm/token): GET /amm/token answers. */
@@ -362,50 +368,51 @@ export class Exchange {
   }
 
   /**
-   * The deploy fed in: the event {kind: "deploy", beef} in amm/deploy, through the door (its BUMPs
-   * checked against the host chain, which the instance is sent first). true: admitted.
+   * The deploy fed in (skein next): the event amm/deploy {kind: "deploy", beef} (its row's check amm.amm-setup.deployCheck
+   * hands the BEEF to the chain app's validate; the chain stage records it before the step, which registers the token's
+   * topic and lookups), then the same BEEF delivered to the instance's sync row /amm/sync so the topic just registered
+   * judges it (CF1: a register carries no seed). The host chain's first event went into the instance inside its load.
+   * true: admitted (the delivery's refusal is logged, not fatal: 409 ERR_JUDGED is a delivery judged already).
    */
   private async feedDeploy(id: string, beef: Uint8Array): Promise<boolean> {
     const { DoorAnswered } = this.o.sk.door;
-    for (let attempt = 1; ; attempt++) {
-      // The door checks the BUMPs against chain/state: the host chain's event taken first (as a create's BEEF delivery waits for it).
-      await this.internals.chainBirth.call(this.r, id).catch(() => {});
-      await this.internals.queues.get(id);
-      await this.r.loaded.get(id)?.kernel.idle().catch(() => {});
-      try {
-        const e = await this.r.admitEvent(id, "amm/deploy", { kind: "deploy", beef });
-        await this.internals.queues.get(id);
-        await this.r.loaded.get(id)?.kernel.idle().catch(() => {});
-        this.say(`${id}: its deploy admitted (event ${e.toString().slice(-8)} in amm/deploy)${(await this.hasToken(id)) ? ", amm/token written" : ", but no amm/token (its log says why)"}`);
-        return true;
-      } catch (x) {
-        const why = x instanceof DoorAnswered ? x.answer.reason ?? String(x.answer.status) : (x as Error).message;
-        // The host chain's start event may still be on its way (it is sent, not awaited, at a start): once more.
-        if (attempt < 3 && /chain|header|bump|merkle|root/i.test(why)) { this.say(`${id}: its deploy refused (${why}): once more after the host chain`); await new Promise((r) => setTimeout(r, 1000 * attempt)); continue; }
-        this.say(`${id}: its deploy refused at the door: ${why}`);
-        return false;
-      }
+    try {
+      const e = await this.r.admitEvent(id, DEPLOY_EVENT, { kind: "deploy", beef });
+      this.say(`${id}: its deploy admitted (event ${e.toString().slice(-8)} in ${DEPLOY_EVENT})${(await this.hasToken(id)) ? ", amm/token written" : ", but no amm/token (its log says why)"}`);
+    } catch (x) {
+      const why = x instanceof DoorAnswered ? `${x.answer.status}${x.answer.code ? ` ${x.answer.code}` : ""}: ${x.answer.reason ?? ""}` : (x as Error).message;
+      this.say(`${id}: its deploy refused at its check: ${why}`);
+      return false;
     }
+    const d = await this.r.submitBeef(id, SYNC_PATH, beef);
+    if (d.verdict === "accept" || d.code === "ERR_JUDGED") this.say(`${id}: its deploy delivered to ${SYNC_PATH}: ${d.verdict === "accept" ? "taken" : "judged already"}`);
+    else this.say(`${id}: its deploy's delivery to ${SYNC_PATH}: ${d.verdict}${d.code ? ` ${d.code}` : ""}: ${d.reason ?? ""}`);
+    return true;
   }
 
-  /** The defaults the event carried, to a new instance: root's messages (signed by the host's key), `terms` into amm/validator, `market` into amm/amm-p2p. */
+  /** The defaults the event carried, to a new instance: root's requests (signed by the host's key), `terms` to /amm/validator, `market` to /amm/market. */
   private async terms(id: string, rec: Rec): Promise<void> {
     const terms = rec.terms as Terms | undefined, market = rec.market as Market | undefined;
     if (terms && typeof terms === "object") await this.sendTerms(id, terms);
-    if (market && typeof market === "object") await this.rootMessage(id, "amm/amm-p2p", { fn: "market", args: market }).then(() => this.say(`${id}: market minimum ${market.minCommissionBps} sent`), (e) => this.say(`${id}: market not taken: ${(e as Error).message}`));
+    if (market && typeof market === "object") await this.rootRequest(id, MARKET_PATH, { fn: "market", args: market }).then(() => this.say(`${id}: market minimum ${market.minCommissionBps} sent`), (e) => this.say(`${id}: market not taken: ${(e as Error).message}`));
   }
 
-  /** Root's `terms` (a map, or null = market only) into the token instance's amm/validator, signed by the host's key; logged. */
+  /** Root's `terms` (a map, or null = market only) to the token instance's /amm/validator, signed by the host's key; logged. */
   private async sendTerms(id: string, terms: Terms | null): Promise<void> {
-    await this.rootMessage(id, "amm/validator", { fn: "terms", args: terms }).then(() => this.say(`${id}: terms ${terms ? `${terms.lpFeeBps}/${terms.validatorFeeBps}/${terms.commissionBps}${terms.minLegSats ? ` minimum leg ${terms.minLegSats} sats` : ""}` : "null (market only)"} sent`), (e) => this.say(`${id}: terms not taken: ${(e as Error).message}`));
+    await this.rootRequest(id, VALIDATOR_PATH, { fn: "terms", args: terms }).then(() => this.say(`${id}: terms ${terms ? `${terms.lpFeeBps}/${terms.validatorFeeBps}/${terms.commissionBps}${terms.minLegSats ? ` minimum leg ${terms.minLegSats} sats` : ""}` : "null (market only)"} sent`), (e) => this.say(`${id}: terms not taken: ${(e as Error).message}`));
   }
 
-  /** Root's message to `handle` in `box`, signed by the host's key, through the front door (the control socket's `message` path); throws on a refusal. */
-  async rootMessage(handle: string, box: string, body: Rec): Promise<void> {
+  /**
+   * Root's request to `handle`'s row at `path` (skein next: a `signed` request, signed by the host's key — root on every
+   * instance it made — body dag-cbor `body`), handed to the instance in process (Router.messageLocal). → the answer;
+   * throws on a refusal (DoorAnswered) or a handler's answer of status ≥ 400.
+   */
+  async rootRequest(handle: string, path: string, body: Rec): Promise<{ status: number; type?: string; body: Uint8Array }> {
     const recipient = this.r.o.db.get(handle)?.identity;
     if (!recipient) throw new Error(`no instance ${handle}`);
-    const m = await this.o.sk.raw.signMessage(this.o.hostWallet, { recipient, box, body: this.o.sk.cid.encode(body).bytes });
-    await this.r.messageLocal(handle, this.o.sk.cid.encode(m.message).bytes, m.body);
+    const raw = this.o.sk.raw;
+    const request = await raw.signRequest(this.o.hostWallet, { recipient, payload: raw.requestPayload("POST", path, body) });
+    return (await this.r.messageLocal(handle, request)).answer;
   }
 
   // ---------------------------------------------------------------- reconcile
