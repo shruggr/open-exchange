@@ -1,0 +1,30 @@
+{
+  "note": "made by host-go/fixtures/genesis-vectors.ts (the TypeScript host's firstRun); TestGenesisEqualsTypeScript compares",
+  "clockMs": 1790000000000,
+  "key": "6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+  "made": [
+    "swap (the pages; owned by the host's key, unclaimed)",
+    "discovery (owned by the host's key)",
+    "discovery's tm_color and ls_color registered"
+  ],
+  "instances": {
+    "swap": {
+      "identity": "038618529f22f7926835ec85ba469a6897e1939def8e48d877c54ddd84a97692d6",
+      "tree": "baf4bcffu5j7tayeokmn7rnbrvvbmdmho3v43foi",
+      "status": "enabled",
+      "topics": null,
+      "genesisEntry": "bafyreifgy2643a4m3gwn7wkv7nrvsrt5ho6xaxhuxab5tvcdliixqlb5rm",
+      "genesisRecord": "bafyreigk7gta3v3ukhixepsbjpmb4tbz4a2c4djotgpjn2qpt4cykfr3x4",
+      "n": 0
+    },
+    "discovery": {
+      "identity": "038618529f22f7926835ec85ba469a6897e1939def8e48d877c54ddd84a97692d6",
+      "tree": "baf4bcfcfqmk33n5fwnwbrz2erynczz6zks3chna",
+      "status": "enabled",
+      "topics": "[\"tm_color\",\"ls_color\"]",
+      "genesisEntry": "bafyreidqalobdt4xfllosadexhm4qyagjiqin3fj4acrb4akbwiki2ys7a",
+      "genesisRecord": "bafyreigzm22jbtb4tkdphw7tq7mvamikygrpisrodyuwermd3dutq2fuxq",
+      "n": 0
+    }
+  }
+}
