@@ -57,7 +57,7 @@
 // an open stream closed. Once written it is delivered: the validator answers on its stream; a signed swap lands on the
 // overlay and the page's settle pass finds it. No retries, no re-offer, no host timers, nothing resumes after a restart.
 // The hold on this host's broadcast (step 5) is in memory, keyed by txid, and ends with the page's request too.
-import { Hash, KeyDeriver, PrivateKey, Transaction, Utils } from "@bsv/sdk";
+import { Beef, Hash, KeyDeriver, PrivateKey, Transaction, Utils } from "@bsv/sdk";
 import { PARAM_ASSET_ID, PARAM_COMMISSION_BPS, PARAM_LP_FEE_BPS, PARAM_VALIDATOR_FEE_BPS, POOL_SLOTS, POOL_TEMPLATE_HEX } from "./pool-code.ts";
 import type { Router, Skein } from "./skein.ts";
 
@@ -75,6 +75,10 @@ export const TOKEN_APP = "amm";
 export const VALIDATOR_SWAP_PATH = `/${TOKEN_APP}/validator/swap`;
 /** The validator's outcome read (skein-amm next: read, role anyone, ?nonce=<hex>; 404 unknown). */
 export const OUTCOME_PATH = `/${TOKEN_APP}/validator/outcome`;
+/** The token instance's public submit row (the overlay's: chain.beef + its admission at the door, STEAK). */
+export const SUBMIT_PATH = `/${TOKEN_APP}/submit`;
+/** The overlay's holds read (`?txid=` → {} or {txid, tx, via, outpoint?, beef?: <Atomic BEEF hex>}). */
+export const HOLDS_PATH = `/${TOKEN_APP}/holds`;
 /** The token instance's sync row (the overlay's; the validator's BEEF is delivered there). */
 export const SYNC_PATH = `/${TOKEN_APP}/sync`;
 /** The commission key's protocol (skein-amm amm-p2p interface.zig `commission_protocol`). 0.21.0: its key ID is the
@@ -321,6 +325,17 @@ export class Relay {
       request = this.o.sk.cid.encode(r).bytes;
     } catch (e) { return problem(400, "ERR_BAD_REQUEST", `the validator's request: ${(e as Error).message}`); }
 
+    // 2b. (planner's ruling 2026-11-30: token transactions reach an overlay one at a time, parents first, each its own
+    //     submission) A validator on ANOTHER node: every staged token transaction the funding depends on delivered to its
+    //     overlay first, or the swap is not sent.
+    if (!local) {
+      const staged = await this.deliverStaged(tokenId, peerId, funding, signal);
+      if (staged) {
+        this.o.log(`${tokenId}: swap on ${pool} to ${peerId}: not sent (${staged.reason}: ${staged.detail})`);
+        return answer(200, { ok: false, ...staged });
+      }
+    }
+
     // 3. Carried: to the peer on one stream, or to this node's own validator as an inbound frame; a lost answer read.
     const got = await this.carry(tokenId, peerId, local, request, nonce, signal);
     if ("unreachable" in got) {
@@ -392,6 +407,78 @@ export class Relay {
       }
       return { unreachable: a.detail };
     }
+  }
+
+  /**
+   * Step 2b (planner's ruling 2026-11-30 — David to review: "Why are we submitting more than one hierarchical piece from
+   * a beef to the overlay all at once instead of them being submitted separately to the overlay?"). For a validator on
+   * another node: each UNMINED transaction of the funding BEEF (no BUMP, not txid-only), parents first, that THIS host's
+   * overlay for the token holds (its `/amm/holds?txid=`: the page submitted the staged transaction here; a sats-only
+   * transaction no topic took is never held, never sent) — the validator's overlay asked the same (its `/amm/holds`, a
+   * read frame); not held there: this host's own Atomic BEEF of it (the holds answer's `beef`, back to proven
+   * transactions) POSTed to the validator's public submit row `/@<tokenId>/amm/submit` (a frame on the request protocol
+   * the relay already uses to that node), then held there required. → undefined: all held there; else the taker's answer
+   * {reason: "staged_refused" (the validator's overlay did not take it, or this host cannot give its BEEF) |
+   * "unreachable" (the node did not answer), detail naming the transaction}.
+   */
+  private async deliverStaged(tokenId: string, peerId: string, funding: Uint8Array, signal?: AbortSignal): Promise<{ reason: string; detail: string } | undefined> {
+    let b: Beef;
+    try { b = Beef.fromBinary(Array.from(funding)); b.sortTxs(); } catch { return undefined; } // not a BEEF: the validator's check answers it
+    for (const t of b.txs) {
+      if (t.isTxidOnly || t.bumpIndex !== undefined) continue;
+      const txid = t.txid;
+      const mine = await this.localHolds(tokenId, txid);
+      if (!mine) continue;
+      const theirs = await this.remoteHolds(tokenId, peerId, txid, signal);
+      if ("unreachable" in theirs) return { reason: "unreachable", detail: `asking the validator's overlay for the staged ${txid}: ${theirs.unreachable}` };
+      if (theirs.held) continue;
+      if (!mine.beef) return { reason: "staged_refused", detail: `${txid}: this host's overlay holds it but cannot give its BEEF (an ancestor its chain state does not hold)` };
+      const sent = await this.remoteSubmit(tokenId, peerId, mine.beef, signal);
+      if ("unreachable" in sent) return { reason: "unreachable", detail: `submitting the staged ${txid} to the validator's overlay: ${sent.unreachable}` };
+      if (sent.status !== 200 && sent.code !== "ERR_JUDGED") return { reason: "staged_refused", detail: `${txid}: the validator's overlay refused it (${sent.status}${sent.code ? ` ${sent.code}` : ""}${sent.description ? `: ${sent.description}` : ""})` };
+      const now = await this.remoteHolds(tokenId, peerId, txid, signal);
+      if ("unreachable" in now) return { reason: "unreachable", detail: `asking the validator's overlay for the staged ${txid}: ${now.unreachable}` };
+      if (!now.held) return { reason: "staged_refused", detail: `${txid}: submitted to the validator's overlay (${sent.status}), which does not hold it (not admitted)` };
+      this.o.log(`${tokenId}: the staged ${txid.slice(0, 8)}… delivered to the validator's overlay (${peerId}) before the swap`);
+    }
+    return undefined;
+  }
+
+  /** This host's overlay's holds read for the token (in process): {beef?} when it holds `txid`, else undefined. */
+  private async localHolds(tokenId: string, txid: string): Promise<{ beef?: Uint8Array } | undefined> {
+    const r = await this.r.dispatch({ method: "GET", url: `${this.r.origin()}/@${tokenId}${HOLDS_PATH}?txid=${txid}`, headers: {}, body: new Uint8Array() });
+    if (r.status !== 200) return undefined;
+    let v: { txid?: unknown; beef?: unknown };
+    try { v = JSON.parse(new TextDecoder().decode(r.body)) as typeof v; } catch { return undefined; }
+    if (!v || typeof v.txid !== "string") return undefined;
+    return typeof v.beef === "string" && /^[0-9a-f]+$/.test(v.beef) ? { beef: new Uint8Array(Buffer.from(v.beef, "hex")) } : {};
+  }
+
+  /** The validator's overlay's holds read for `txid` (an unsigned read frame, GET /@<tokenId>/amm/holds?txid=). */
+  private async remoteHolds(tokenId: string, peerId: string, txid: string, signal?: AbortSignal): Promise<{ held: boolean } | { unreachable: string }> {
+    const read = this.o.sk.cid.encode({ kind: "request", payload: this.o.sk.raw.requestPayload("GET", `/@${tokenId}${HOLDS_PATH}`, undefined, { query: `?txid=${txid}` }) }).bytes;
+    let f: { status: number; body: Uint8Array };
+    try { f = this.plainFrame(await this.frame(tokenId, peerId, false, read, signal)); } catch (e) { return { unreachable: (e as Error).message }; }
+    if (f.status !== 200) return { unreachable: `the holds read answered ${f.status}` };
+    let v: { txid?: unknown };
+    try { v = JSON.parse(new TextDecoder().decode(f.body)) as typeof v; } catch { return { unreachable: "the holds read answered no JSON" }; }
+    return { held: !!v && typeof v.txid === "string" };
+  }
+
+  /** A BEEF POSTed to the validator's public submit row (an unsigned, content-proven request frame) → its status and refusal. */
+  private async remoteSubmit(tokenId: string, peerId: string, beef: Uint8Array, signal?: AbortSignal): Promise<{ status: number; code?: string; description?: string } | { unreachable: string }> {
+    const req = this.o.sk.cid.encode({ kind: "request", payload: this.o.sk.raw.requestPayload("POST", `/@${tokenId}${SUBMIT_PATH}`, beef, { headers: { "content-type": "application/octet-stream" } }) }).bytes;
+    let f: { status: number; body: Uint8Array };
+    try { f = this.plainFrame(await this.frame(tokenId, peerId, false, req, signal)); } catch (e) { return { unreachable: (e as Error).message }; }
+    let p: { code?: unknown; description?: unknown } | undefined;
+    try { p = JSON.parse(new TextDecoder().decode(f.body)) as typeof p; } catch { /* not JSON */ }
+    return { status: f.status, ...(typeof p?.code === "string" ? { code: p.code } : {}), ...(typeof p?.description === "string" ? { description: p.description } : {}) };
+  }
+
+  /** An answer frame's status and body bytes (dag-cbor {status, type?, body}); an undecodable frame throws. */
+  private plainFrame(frame: Uint8Array): { status: number; body: Uint8Array } {
+    const f = this.o.sk.cid.decode(frame) as { status?: unknown; body?: unknown };
+    return { status: typeof f?.status === "number" ? f.status : 0, body: f?.body instanceof Uint8Array ? f.body : new Uint8Array() };
   }
 
   /** One frame to the validator's node (a peer's stream, or this node's own inbound frame) → the answer frame's bytes. */

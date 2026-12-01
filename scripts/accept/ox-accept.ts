@@ -1054,13 +1054,16 @@ try {
       return { run, R: R5, home: home5, p2pPort: p2p5 };
     };
     /** V (the validator) and H (the relaying host), H dialled to V's node by its address. */
-    const pair = async (tag: string, fx: string[]) => {
+    const pair = async (tag: string, fx: string[], o: { dialLater?: boolean } = {}) => {
       const v = await exchangeHost(`${tag}-v`, shared.toHex(), { terms: true, fx });
       const h = await exchangeHost(`${tag}-h`, "6e".repeat(32), { fx });
       const peerId = v.run.host.router.p2p!.peerId(B);
-      const dial = await h.run.host.router.p2p!.connect(B, peerId, [`/ip4/127.0.0.1/tcp/${v.p2pPort}/p2p/${peerId}`]).then(() => "connected", (e: Error) => e.message);
-      check(dial === "connected", `${tag}: the relaying host dialled the validator's node by its address (${dial})`);
-      return { v, h, peerId, relayId: h.run.db.get(B)!.identity! };
+      const dial = async () => {
+        const d = await h.run.host.router.p2p!.connect(B, peerId, [`/ip4/127.0.0.1/tcp/${v.p2pPort}/p2p/${peerId}`]).then(() => "connected", (e: Error) => e.message);
+        check(d === "connected", `${tag}: the relaying host dialled the validator's node by its address (${d})`);
+      };
+      if (!o.dialLater) await dial();
+      return { v, h, peerId, relayId: h.run.db.get(B)!.identity!, dial };
     };
     const stop = async (p: { v: { run: Running; home: string }; h: { run: Running; home: string } }) => {
       for (const x of [p.h, p.v]) { await x.run.stop().catch(() => {}); if (!process.env.KEEP) rmSync(x.home, { recursive: true, force: true }); }
@@ -1105,7 +1108,7 @@ try {
       return { status: res.status, ...(await res.json().catch(() => ({})) as Reply) };
     };
     /** The relaying host's calls to the validator, recorded (method, path, bytes); the first swap request's frame dropped `drop`: after V took it (its answer lost) or before (V never got it). */
-    const tap = (p2p: NonNullable<Running["host"]["router"]["p2p"]>, drop: "after" | "before") => {
+    const tap = (p2p: NonNullable<Running["host"]["router"]["p2p"]>, drop?: "after" | "before") => {
       const real = p2p.call.bind(p2p);
       const frames: Array<{ method: string; path: string; hex: string }> = [];
       let pending: "after" | "before" | undefined = drop;
@@ -1151,35 +1154,80 @@ try {
       } finally { await stop(p); }
     }
 
-    // ---- E1: a staged token transaction the validator never saw, raw in the funding BEEF of a tokens-in swap
-    {
-      const p = await pair("e1", ["pool_deploy", "swap_bsv_in"]);
+    // ---- E1 (planner's ruling 2026-11-30: token transactions reach an overlay one at a time, each its own submission):
+    // the taker stages S (its 50,000 tokens, pool_deploy:1, moved to itself) and the page submits S to ITS host (the
+    // relaying host H); the tokens-in swap spending S:0 relayed through H to the validator on another node.
+    const sell = ftx.get("swap_tokens_in")!;
+    const staged = async (lockTime = 0) => {
+      const t = new Transaction();
+      t.lockTime = lockTime;
+      t.addInput({ sourceTransaction: pd, sourceOutputIndex: 1, unlockingScriptTemplate: new P2PKH().unlock(taker), sequence: lockTime ? 0xfffffffe : 0xffffffff });
+      t.addOutput({ lockingScript: pd.outputs[1]!.lockingScript, satoshis: pd.outputs[1]!.satoshis });
+      await t.sign();
+      return t;
+    };
+    const submitTo = async (origin: string, t: InstanceType<typeof Transaction>) => {
+      const r = await fetch(`${origin}/submit`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-topics": JSON.stringify([tmB]) }, body: Uint8Array.from(t.toBEEF()) });
+      return { status: r.status, text: await r.text() };
+    };
+    const verdictAt = async (origin: string, txid: string) => (await facts(origin, `amm/topic/tx/${txid}`)).at(-1)?.record?.verdict;
+    const e1 = async (mode: "delivered" | "refused" | "held") => {
+      // The nodes are connected only AFTER the page's submission of S to H (and past GossipSub's message cache, ~5 s):
+      // connected, H's admission announcement of S would reach V by the live sync (announce → fetch → /amm/sync)
+      // and the relay would find S held there already (run6: that race, the delivery skipped).
+      const p = await pair(`e1-${mode}`, ["pool_deploy", "swap_bsv_in"], { dialLater: true });
       try {
-        // S: the taker moves its 50,000 tokens (pool_deploy:1) to itself — staged, submitted nowhere.
-        const S = new Transaction();
-        S.addInput({ sourceTransaction: pd, sourceOutputIndex: 1, unlockingScriptTemplate: new P2PKH().unlock(taker), sequence: 0xffffffff });
-        S.addOutput({ lockingScript: pd.outputs[1]!.lockingScript, satoshis: pd.outputs[1]!.satoshis });
-        await S.sign();
+        const S = await staged();
         const sId = S.id("hex");
-        const before = { v: await facts(p.v.R, `amm/topic/tx/${sId}`), chain: await facts(p.v.R, `chain/tx/${sId}`) };
-        const sell = ftx.get("swap_tokens_in")!;
+        const page = await submitTo(p.h.R, S);
+        await sleep(8_000);
+        await p.dial();
+        check(page.status === 200 && (await verdictAt(p.h.R, sId)) === "admitted", `E1 ${mode}: the page submitted the staged S (${sId.slice(0, 8)}…) to its host: admitted there (${page.status})`);
+        if (mode === "held") check((await submitTo(p.v.R, S)).status === 200, "E1 held: S submitted to the validator's host too, beforehand");
+        let rival: InstanceType<typeof Transaction> | undefined;
+        if (mode === "refused") {
+          // The validator's overlay took ANOTHER spend of pool_deploy:1 first: S is a double spend there.
+          rival = await staged(1);
+          check((await submitTo(p.v.R, rival)).status === 200, `E1 refused: a rival spend of pool_deploy:1 (${rival.id("hex").slice(0, 8)}…) admitted at the validator first`);
+        }
+        const before = { v: await verdictAt(p.v.R, sId), chain: (await facts(p.v.R, `chain/tx/${sId}`)).length };
+        if (mode === "delivered" && (before.v !== undefined || before.chain !== 0)) process.stdout.write("  (E1: S reached the validator before the relay asked — the live sync won the race)\n");
+        const frames = tap(p.h.run.host.router.p2p!);
         const t = await rebuilt(sell, buy, [{ tx: S, vout: 0 }, { tx: fund, vout: 2 }], p.relayId);
         const got = await relayVia(p.h.R, Array.from(S.toAtomicBEEF()), t, `${buy.id("hex")}_0`, p.peerId);
-        const vS = (await facts(p.v.R, `amm/topic/tx/${sId}`)).at(-1)?.record;
-        const vChain = (await facts(p.v.R, `chain/tx/${sId}`)).at(-1)?.record;
-        const vSwap = got.txid ? (await facts(p.v.R, `amm/topic/tx/${got.txid}`)).at(-1)?.record : undefined;
-        const hS = await until("S judged on the relaying host", async () => (await facts(p.h.R, `amm/topic/tx/${sId}`)).at(-1)?.record, 10_000);
-        check(before.v.length === 0 && before.chain.length === 0, `M4 E1: the staged token transaction S (${sId.slice(0, 8)}…) unknown to the validator before the swap (no chain/tx, no topic fact)`);
-        check(got.status === 200 && got.ok === true && vChain !== undefined && vS?.verdict === "admitted" && vSwap?.verdict === "admitted",
-          `M4 E1: a tokens-in swap whose funding BEEF carries S raw → S recorded at the validator's door (chain/tx ${JSON.stringify(vChain?.status ?? null)}), judged by its intake walk (${JSON.stringify(vS?.verdict ?? null)}), the swap accepted and admitted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`}; ${JSON.stringify(vSwap?.verdict ?? null)})`);
-        check(hS?.verdict === "admitted", `M4 E1: the relaying host's overlay took the validator's BEEF in at /amm/sync and judged S too (${JSON.stringify(hS?.verdict ?? null)})`);
-        if (vS?.verdict !== "admitted") {
-          // Diagnosis: S on its own through the validator's public /submit (the topic's own judgement of it).
-          const alone = await fetch(`${p.v.R}/submit`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-topics": JSON.stringify([tmB]) }, body: Uint8Array.from(S.toBEEF()) });
-          process.stdout.write(`  E1 diagnosis: S alone to the validator's /submit → ${alone.status} ${(await alone.text()).slice(0, 300)}\n`);
-          process.stdout.write(`  E1 diagnosis: the validator's amm/topic/tx/<S> facts now ${JSON.stringify(await facts(p.v.R, `amm/topic/tx/${sId}`)).slice(0, 300)}\n`);
+        const kinds = frames.map((f) => `${f.method} ${f.path.replace(`/@${B}`, "")}`);
+        const submits = kinds.filter((k) => k === "POST /amm/submit").length, swaps = kinds.filter((k) => k === "POST /amm/validator/swap").length;
+        const vS = await verdictAt(p.v.R, sId);
+        if (mode === "delivered") {
+          check(before.v === undefined && before.chain === 0, `E1: S unknown at the validator before the swap (no topic fact, no chain/tx)`);
+          const iSub = kinds.indexOf("POST /amm/submit"), iSwap = kinds.indexOf("POST /amm/validator/swap");
+          const vSwap = got.txid ? await verdictAt(p.v.R, got.txid) : undefined;
+          check(got.status === 200 && got.ok === true && submits === 1 && iSub >= 0 && iSub < iSwap && vS === "admitted" && vSwap === "admitted",
+            `M4 E1: the relay found the validator's overlay did not hold S, submitted it to /@<B>/amm/submit (admitted there: ${JSON.stringify(vS ?? null)}), THEN sent the swap — accepted and admitted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`}; frames ${kinds.join(" → ")})`);
+        } else if (mode === "refused") {
+          check(got.status === 200 && got.ok === false && got.reason === "staged_refused" && String(got.detail).includes(sId) && swaps === 0 && submits === 1,
+            `M4 E1 refused: the validator's overlay refused the staged S (a double spend there) → NO swap request sent; the taker told why (${got.reason}: ${String(got.detail).slice(0, 220)}; frames ${kinds.join(" → ")})`);
+        } else {
+          check(got.status === 200 && got.ok === true && submits === 0 && swaps === 1,
+            `M4 E1 held: the validator's overlay held S already → nothing submitted, the swap sent and accepted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`}; frames ${kinds.join(" → ")})`);
         }
       } finally { await stop(p); }
+    };
+    await e1("delivered");
+    await e1("refused");
+    await e1("held");
+
+    // ---- the same node (nothing changes there): the page submitted S to this host, whose own validator signs.
+    {
+      const v = await exchangeHost("e1-same", shared.toHex(), { terms: true, fx: ["pool_deploy", "swap_bsv_in"] });
+      try {
+        const S = await staged();
+        const sub = await submitTo(v.R, S);
+        const t = await rebuilt(sell, buy, [{ tx: S, vout: 0 }, { tx: fund, vout: 2 }], v.run.db.get(B)!.identity!);
+        const got = await relayVia(v.R, Array.from(S.toAtomicBEEF()), t, `${buy.id("hex")}_0`, v.run.host.router.p2p!.peerId(B));
+        check(sub.status === 200 && (await verdictAt(v.R, S.id("hex"))) === "admitted" && got.ok === true,
+          `same node: the staged S submitted to this host first (the page's own submission) is admitted before the swap; the tokens-in swap relayed to this node's validator accepted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`})`);
+      } finally { await v.run.stop().catch(() => {}); if (!process.env.KEEP) rmSync(v.home, { recursive: true, force: true }); }
     }
   }
 

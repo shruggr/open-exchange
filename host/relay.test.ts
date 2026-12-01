@@ -7,7 +7,7 @@
 // (Q4): READ by the outcome row — 200: the reply, nothing sent again; 404: sent once more; the host gone: unreachable.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { P2PKH, PrivateKey, Transaction, UnlockingScript, LockingScript } from "@bsv/sdk";
+import { Beef, P2PKH, PrivateKey, Transaction, UnlockingScript, LockingScript } from "@bsv/sdk";
 import { POOL_SLOTS, POOL_TEMPLATE_HEX, PARAM_ASSET_ID } from "./pool-code.ts";
 import { nonceOf, Relay } from "./relay.ts";
 import { skein } from "./skein.ts";
@@ -60,7 +60,7 @@ const problemFrame = (status: number, code: string, description: string) => fram
  * in turn (a frame, or an Error thrown: the stream broke); every frame sent recorded; the take-in recorded; the hold on
  * this host's broadcast controlled.
  */
-function host(answers: Array<Uint8Array | Error>, o: { local?: boolean } = {}) {
+function host(answers: Array<Uint8Array | Error>, o: { local?: boolean; holdsHere?: (txid: string) => Record<string, unknown> } = {}) {
   const calls: string[] = [];
   const sent: Array<Record<string, any>> = [];
   let release: ((t: Taken) => void) | undefined;
@@ -73,6 +73,8 @@ function host(answers: Array<Uint8Array | Error>, o: { local?: boolean } = {}) {
   };
   const router = {
     o: { db: { get: (h: string) => (h === TOKEN ? { status: "enabled" } : undefined) } },
+    origin: () => "http://127.0.0.1:1",
+    dispatch: async (q: { url: string }) => { const u = new URL(q.url); calls.push(`local ${u.pathname}`); return { status: 200, headers: {}, body: new TextEncoder().encode(JSON.stringify(o.holdsHere?.(u.searchParams.get("txid") ?? "") ?? {})) }; },
     hydrate: async () => ({ wallet: { getPublicKey: async () => ({ publicKey: PrivateKey.fromRandom().toPublicKey().toString() }) } }),
     signRequest: async (_h: string, r: { recipient: Uint8Array; payload: unknown; nonce: Uint8Array }) => ({ kind: "request", payload: r.payload, signature: { scheme: "signed", recipient: r.recipient, nonce: r.nonce } }),
     p2p: { peerId: () => (o.local ? "QmPeerV" : "QmPeerX"), call: async (_h: string, _p: string, protocol: string, body: Uint8Array) => { calls.push(`call ${protocol === REQUEST_PROTOCOL}`); return { body: next(body) }; } },
@@ -85,9 +87,9 @@ function host(answers: Array<Uint8Array | Error>, o: { local?: boolean } = {}) {
   return { relay, calls, sent, release: (t: Taken) => release!(t), held: () => release !== undefined };
 }
 
-function request(swap: Transaction, funding: Transaction): Uint8Array {
+function request(swap: Transaction, funding: Transaction, fundingBytes?: Uint8Array): Uint8Array {
   return new TextEncoder().encode(JSON.stringify({
-    funding: b64(Uint8Array.from(funding.toBinary())), swap: b64(Uint8Array.from(swap.toBinary())), pool: `${"22".repeat(32)}_0`,
+    funding: b64(fundingBytes ?? Uint8Array.from(funding.toBinary())), swap: b64(Uint8Array.from(swap.toBinary())), pool: `${"22".repeat(32)}_0`,
     validator: b64(Uint8Array.from(PrivateKey.fromRandom().toPublicKey().encode(true) as number[])), peerId: "QmPeerV",
   }));
 }
@@ -212,4 +214,61 @@ test("relay (Q4): the same swap relayed again (409 ERR_REPLAYED: its answer lost
   assert.equal(b.reason, "unreachable");
   assert.equal(b.detail, "the validator's host: 400 ERR_BEEF: the funding does not validate");
   assert.equal(bad.sent.length, 1, "no read: the request was answered");
+});
+
+// ---------------------------------------------------------------- the staged token transactions (planner's ruling 2026-11-30)
+
+const jsonFrame = (status: number, v: unknown) => frameOf(status, new TextEncoder().encode(JSON.stringify(v)), "application/json");
+/** A funding BEEF holding the funding transaction RAW (unmined: a staged transaction). */
+const fundingBeef = (funding: Transaction) => { const b = new Beef(); b.mergeRawTx(funding.toBinary()); return Uint8Array.from(b.toBinary()); };
+const pathsOf = (sent: Array<Record<string, any>>) => sent.map((r) => `${r.payload.method} ${String(r.payload.path).replace(`/@${TOKEN}`, "")}${r.payload.query ?? ""}`);
+
+test("relay (staged, another node): a token transaction this host's overlay holds and the validator's does not → its own BEEF to the validator's /amm/submit, held there, THEN the swap", async () => {
+  const { swap, funding } = swapTx();
+  const F = funding.id("hex");
+  const h = host([jsonFrame(200, {}), jsonFrame(200, { [`tm_color_${TOKEN}`]: { outputsToAdmit: [0] } }), jsonFrame(200, { txid: F, via: "admitted" }), replyFrame({ ok: false, reason: "pool_spent" })],
+    { holdsHere: (t) => (t === F ? { txid: F, via: "admitted", beef: "beef01" } : {}) });
+  const r = answerOf((await h.relay.swap(TOKEN, request(swap, funding, fundingBeef(funding)))).body);
+  assert.equal(r.reason, "pool_spent", "the swap sent after the delivery");
+  assert.deepEqual(pathsOf(h.sent), [`GET /amm/holds?txid=${F}`, "POST /amm/submit", `GET /amm/holds?txid=${F}`, "POST /amm/validator/swap"]);
+  assert.deepEqual(Buffer.from(h.sent[1]!.payload.body), Buffer.from("beef01", "hex"), "this host's own BEEF of it (its holds read's beef)");
+  assert.equal(h.sent[1]!.payload.headers["content-type"], "application/octet-stream");
+  assert.equal(h.sent[1]!.signature, undefined, "an unsigned, content-proven submission");
+  assert.deepEqual(h.calls.filter((c) => c.startsWith("local")), ["local /@" + TOKEN + "/amm/holds"]);
+});
+
+test("relay (staged): the validator's overlay refuses it → the swap is NOT sent; the taker gets staged_refused naming the transaction", async () => {
+  const { swap, funding } = swapTx();
+  const F = funding.id("hex");
+  const h = host([jsonFrame(200, {}), jsonFrame(409, { status: "error", code: "ERR_SPENT", description: "an input is spent by a held transaction" })],
+    { holdsHere: (t) => (t === F ? { txid: F, via: "admitted", beef: "beef01" } : {}) });
+  const r = answerOf((await h.relay.swap(TOKEN, request(swap, funding, fundingBeef(funding)))).body);
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, "staged_refused");
+  assert.match(String(r.detail), new RegExp(`${F}: the validator's overlay refused it \\(409 ERR_SPENT`));
+  assert.deepEqual(pathsOf(h.sent), [`GET /amm/holds?txid=${F}`, "POST /amm/submit"], "no swap request");
+});
+
+test("relay (staged): held by the validator's overlay already → nothing submitted; a transaction this host's overlay does not hold (sats only) → never asked about", async () => {
+  const { swap, funding } = swapTx();
+  const F = funding.id("hex");
+  const held = host([jsonFrame(200, { txid: F, via: "admitted" }), replyFrame({ ok: false, reason: "pool_spent" })], { holdsHere: () => ({ txid: F, via: "admitted", beef: "00" }) });
+  await held.relay.swap(TOKEN, request(swap, funding, fundingBeef(funding)));
+  assert.deepEqual(pathsOf(held.sent), [`GET /amm/holds?txid=${F}`, "POST /amm/validator/swap"]);
+  const sats = host([replyFrame({ ok: false, reason: "pool_spent" })]);
+  await sats.relay.swap(TOKEN, request(swap, funding, fundingBeef(funding)));
+  assert.deepEqual(pathsOf(sats.sent), ["POST /amm/validator/swap"]);
+});
+
+test("relay (staged): the validator's node gone while asking → unreachable, the swap not sent; a validator on THIS node: nothing asked (the page submitted to this host)", async () => {
+  const { swap, funding } = swapTx();
+  const F = funding.id("hex");
+  const gone = host([new Error("the dial was refused: ECONNREFUSED")], { holdsHere: () => ({ txid: F, via: "admitted", beef: "00" }) });
+  const g = answerOf((await gone.relay.swap(TOKEN, request(swap, funding, fundingBeef(funding)))).body);
+  assert.equal(g.reason, "unreachable");
+  assert.equal(gone.sent.length, 1);
+  const local = host([replyFrame({ ok: false, reason: "pool_spent" })], { local: true, holdsHere: () => ({ txid: F, via: "admitted", beef: "00" }) });
+  await local.relay.swap(TOKEN, request(swap, funding, fundingBeef(funding)));
+  assert.deepEqual(pathsOf(local.sent), ["POST /amm/validator/swap"]);
+  assert.equal(local.calls.some((c) => c.startsWith("local")), false);
 });
