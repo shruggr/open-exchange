@@ -564,6 +564,42 @@ try {
   /** The admin's request to /amm/configure (BRC-104, as the Settings page sends it): its answer. */
   const send = async (body: Record<string, unknown>) => await adm.configure(body);
 
+  // ------------------------------------------------ the go target (OX4): swap's reads before any token, the analytics file
+  // The pool reads' sections below (pools, stats, history B, …) need a token instance (the enable: OX2) and swaps (the
+  // relay: OX3); their answers are checked byte for byte against the TypeScript host's in Go (host-go/pools, worlds.json).
+  // What runs here: the swap-wide reads with no token, as the TypeScript host answers them; the feed; the file.
+  if (GO) {
+    const pool = `${"ab".repeat(32)}_0`;
+    const ok200: Array<[string, string]> = [
+      ["/amm/pools", "[]"], ["/amm/stats", "[]"], [`/amm/stats?ids=${pool}`, "[]"], [`/amm/positions?pool=${pool}`, "[]"],
+      ["/amm/spends?outpoint=a,%20b%20,,c", '[{"outpoint":"a"},{"outpoint":"b"},{"outpoint":"c"}]'],
+      [`/amm/lp/fees?pool=${pool}&from=0`, '{"from":0,"to":null,"sats":"0","tokens":[],"swaps":0,"pools":0,"byPool":[]}'],
+    ];
+    const got200: string[] = [];
+    for (const [p, body] of ok200) {
+      const r = await fetch(`${R}${p}`);
+      const text = await r.text();
+      if (r.status !== 200 || r.headers.get("cache-control") !== "public, max-age=5" || !/^application\/json/.test(r.headers.get("content-type") ?? "") || text !== body) got200.push(`${p} → ${r.status} ${r.headers.get("cache-control")} ${text}`);
+    }
+    check(got200.length === 0, `the reads (go, OX4), no token yet: ${ok200.map(([p]) => p.split("?")[0]).join(", ")} — 200, cache-control public, max-age=5, the TypeScript host's bodies${got200.length ? ` — DIFFER: ${got200.join("; ")}` : ""}`);
+    const bad: Array<[string, string]> = [["/amm/positions", "want ?pool=<txid>_<vout>[,…]"], ["/amm/spends", "want ?outpoint=<txid>.<vout>[,…]"], ["/amm/lp/fees?pool=abc", "pool: <txid>_<vout> (abc)"], [`/amm/lp/fees?pool=${pool}&to=1.5`, "to: an integer"]];
+    const got400: string[] = [];
+    for (const [p, d] of bad) {
+      const r = await get(p);
+      if (r.status !== 400 || r.text !== JSON.stringify({ status: "error", code: "ERR_BAD_REQUEST", description: d })) got400.push(`${p} → ${r.status} ${r.text}`);
+    }
+    check(got400.length === 0, `…a query the reads refuse: 400 ERR_BAD_REQUEST with the TypeScript host's texts (${bad.length})${got400.length ? ` — DIFFER: ${got400.join("; ")}` : ""}`);
+    const ac = new AbortController();
+    const fr = await fetch(`${R}/amm/events`, { signal: ac.signal });
+    const first = new TextDecoder().decode((await fr.body!.getReader().read()).value);
+    ac.abort();
+    check(fr.status === 200 && fr.headers.get("content-type") === "text/event-stream" && fr.headers.get("cache-control") === "no-cache" && first === ": connected\n\n", `GET /amm/events (go): the origin feed, ${fr.headers.get("content-type")}, ${JSON.stringify(first)} at once`);
+    const an = new Analytics(join(home, "analytics.sqlite"));
+    try {
+      check(an.head(`${"ab".repeat(32)}_0`) === undefined && an.hops(`${"ab".repeat(32)}_0`).length === 0, "analytics.sqlite (go): beside host.db, opened by the TypeScript Analytics (the same schema), nothing followed yet");
+    } finally { an.close(); }
+  }
+
   // ------------------------------------------------ the go target (OX1, milestone G5a): the pages, then its end
   if (GO) {
     // The pages the binary embeds (the swap image's apps/swap, packed from the committed tree): GET / and every asset

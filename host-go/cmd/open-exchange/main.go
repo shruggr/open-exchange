@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"sort"
@@ -31,11 +32,14 @@ import (
 
 	"github.com/shruggr/skein/host-go/compose"
 	"github.com/shruggr/skein/host-go/control"
+	"github.com/shruggr/skein/host-go/front"
 	"github.com/shruggr/skein/host-go/kernelwasm"
 
+	"github.com/shruggr/open-exchange/host-go/analytics"
 	"github.com/shruggr/open-exchange/host-go/embedded"
 	"github.com/shruggr/open-exchange/host-go/exchange"
 	"github.com/shruggr/open-exchange/host-go/firstrun"
+	"github.com/shruggr/open-exchange/host-go/pools"
 	"github.com/shruggr/open-exchange/host-go/testops"
 )
 
@@ -137,9 +141,11 @@ func run(rest []string, given env) int {
 
 // running is cli.ts Running: the composed host and the exchange over it.
 type running struct {
-	host     *compose.Host
-	exchange *exchange.Exchange
-	unwatch  func()
+	host      *compose.Host
+	exchange  *exchange.Exchange
+	pools     *pools.Pools
+	analytics *analytics.Analytics
+	unwatch   func()
 }
 
 func (r *running) stop() error {
@@ -147,7 +153,12 @@ func (r *running) stop() error {
 		r.unwatch()
 	}
 	_ = r.exchange.Idle(context.Background())
-	return r.host.Close()
+	r.pools.Stop()
+	err := r.host.Close()
+	if e := r.analytics.Close(); err == nil {
+		err = e
+	}
+	return err
 }
 
 var (
@@ -187,6 +198,19 @@ func startExchange(vars map[string]string, given env) (*running, error) {
 	for _, n := range notes {
 		given.out("open-exchange: " + n)
 	}
+	// 2026-11-12: the host's analytics store, its own file beside host.db (package analytics).
+	store, err := analytics.Open(filepath.Join(cfg.Home, analytics.File))
+	if err != nil {
+		return nil, err
+	}
+	// cli.ts:98-100: the application's reads — relay.route first (OX3), then the pool reads, GETs only (pools.ts).
+	var pl *pools.Pools
+	cfg.AppRead = func(ctx context.Context, handle, route string, u *front.URL, req front.Request) (*front.Response, error) {
+		if req.Method != "GET" {
+			return nil, nil
+		}
+		return pl.AppRead(ctx, handle, route, u, req)
+	}
 	var ops control.Ops
 	cfg.Images = embedded.Resolver()
 	cfg.TopicResolver = colorTopic
@@ -194,22 +218,27 @@ func startExchange(vars map[string]string, given env) (*running, error) {
 	cfg.Log = func(source, line string) { given.out("[" + source + "] " + line) }
 	h, err := compose.Open(cfg)
 	if err != nil {
+		store.Close()
 		return nil, err
 	}
 	log := func(l string) { given.out("[open-exchange] " + l) }
+	pl = pools.New(pools.Composed(h), log, store)
 	x := exchange.New(exchange.Options{Host: h, HostKey: identity, HostWallet: wallet, Log: log, SwapAppVersion: app.Checked.Version()})
-	ops = testops.Ops(h, x)
+	ops = testops.Folds(testops.Ops(h, x), pl)
 	if err := h.Serve(context.Background()); err != nil {
 		h.Close()
+		store.Close()
 		return nil, err
 	}
-	r := &running{host: h, exchange: x}
+	r := &running{host: h, exchange: x, pools: pl, analytics: store}
 	if r.unwatch, err = x.Watch(); err != nil {
 		given.err("open-exchange: swap's events NOT followed: " + err.Error())
 	}
 	given.out(fmt.Sprintf("open-exchange: router at http://127.0.0.1:%d · store %s · network %s", h.Port(), cfg.Store, cfg.Network))
 	given.out(fmt.Sprintf("open-exchange: swap's events wired (amm/token, amm/token-terms, amm/discovery, amm/claim) · skein %s · images %s (embedded) · the host's key %s…",
 		skeinVersion(), strings.Join(embedded.Names(), ", "), identity[:8]))
+	// The token instances' folds replayed (pools.ts follow: each after its stored place).
+	go pl.Follow()
 	x.UpdateSwap()
 	x.Reconcile()
 	// exchange.ts updateInstances: inert while the images name their apps by folder (plan-ox-port-answers Q2:
