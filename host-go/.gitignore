@@ -1,0 +1,4 @@
+# Written by scripts/build.sh (go run ./scripts/pack): the images packed as git objects.
+embedded/images.bundle
+# Build output of scripts/build.sh.
+bin/
