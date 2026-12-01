@@ -343,14 +343,15 @@ else process.stdout.write("  (zero config skipped: it dials the real testnet; OX
  * and the router's idle → the test op `idle`; rootRequest → the test op `local` with a request the test signs with the
  * home's key file; an instance's tip and grants, host.db → the files, read only. OX1 (milestone G5a) runs the first
  * run, the gate and the claim (the sections down to the claim) and the pages on the go target. OX2 (the exchange)
- * adds A's deploy and its enable, then — past the relay sections (OX3's: not run on the go target yet) — disable /
- * enable again, one token's terms, the paid enable, discovery on / off and the
- * restarts' reconcile; an instance's chain tip and route table → the test ops chain-tip and routes, its heads and
- * blocks → its store file read only. The swap pages' upgrade (a bumped packaged app) is not reached: it needs the
- * packaged app read from a directory (OX_SWAP_APP_DIR), which waits on skein's host-go. OX4 (the reads) runs swap's
- * reads before any token and the pools, stats and history sections (A's pools, history B and its feeds, B's token-change
- * lineage on a second binary); the folds → the test op folds-ensure, the analytics store → the TypeScript Analytics
- * over the binary's analytics.sqlite, an instance's event index → GET /@<h>/events/<name>. The rest is OX3-OX5's.
+ * adds A's deploy and its enable, disable / enable again, one token's terms, the paid enable, discovery on / off and
+ * the restarts' reconcile; an instance's chain tip and route table → the test ops chain-tip and routes, its heads and
+ * blocks → its store file read only. OX4 (the reads) runs swap's reads before any token and the pools, stats and
+ * history sections; the folds → the test op folds-ensure, the analytics store → the TypeScript Analytics over the
+ * binary's analytics.sqlite, an instance's event index → GET /@<h>/events/<name>. OX5 runs the rest: every host of the
+ * relay sections (the race hosts, the relaying host, the pages host, M4's pairs) through this seam; P2PHost's reads →
+ * the test ops p2p, p2p-connect, p2p-subscribers; the taps on P2PHost.fetch → the binary's recording transport (test
+ * ops frames and fault); the swap pages' upgrade with a packaged app read from a folder → OX_SWAP_APP_DIR. Every
+ * section the Node target runs runs on the go target (the zero-config section on neither by default).
  */
 const GO = (process.env.OX_ACCEPT_HOST ?? "node") === "go";
 if (!["node", "go"].includes(process.env.OX_ACCEPT_HOST ?? "node")) throw new Error(`OX_ACCEPT_HOST is node (default) or go, not ${process.env.OX_ACCEPT_HOST}`);
@@ -358,10 +359,12 @@ const OX_BIN = resolve(process.env.OX_BIN ?? join(OX_ROOT, "host-go", "bin", "op
 interface Hosts {
   firstRun: (sk: Parameters<typeof firstRun>[0], env: Env, o?: { imagesDir?: string }) => ReturnType<typeof firstRun>;
   main: (argv: string[], env: Env) => Promise<number>;
-  startExchange: (sk: Parameters<typeof startExchange>[0], env: Env, o?: { imagesDir?: string }) => Promise<Running>;
+  startExchange: (sk: Parameters<typeof startExchange>[0], env: Env, o?: { imagesDir?: string; swapAppDir?: string }) => Promise<Running>;
 }
-/** The go target's end (OX1): thrown after the sections it runs; not a failure. */
-class GoTargetDone extends Error {}
+/** A request the binary's nodes sent a peer, as its test op `frames` records it (skein host-go compose/testtap.go). */
+interface GoFrame { handle: string; peer: string; method: string; path: string; query: string; topics: string; hex: string; status?: number; error?: string }
+/** The go target's libp2p facade (OX5): P2PHost's reads as the binary's test ops, plus its recording transport. */
+type GoP2P = { frames: (clear?: boolean) => Promise<GoFrame[]>; fault: (match: string, when: "before" | "after") => Promise<void> };
 function goHosts(bin: string): Hosts {
   if (!existsSync(bin)) throw new Error(`OX_ACCEPT_HOST=go: no binary at ${bin} (host-go/scripts/build.sh, or OX_BIN)`);
   const homeOf = (env: Env) => env.vars.SKEIN_HOME!;
@@ -399,9 +402,10 @@ function goHosts(bin: string): Hosts {
       for (const l of r.stderr.split("\n").filter(Boolean)) env.err(l);
       return r.status ?? 1;
     },
-    startExchange: async (_sk, env) => {
+    startExchange: async (_sk, env, o = {}) => {
       const home = homeOf(env);
-      const r = await spawnRun(env, { SKEIN_TEST_CONTROL: "on" });
+      // OX5: a packaged swap app from a folder (cli.ts startExchange's swapAppDir) → the binary's OX_SWAP_APP_DIR.
+      const r = await spawnRun(env, { SKEIN_TEST_CONTROL: "on", ...(o.swapAppDir ? { OX_SWAP_APP_DIR: o.swapAppDir } : {}) });
       if (!r.up) { await r.stop(); throw new Error(`open-exchange run exited (${r.exited()}) before its exchange was up`); }
       const sock = join(home, sk.control.CONTROL_SOCKET);
       const op = async (line: Record<string, unknown>) => {
@@ -478,13 +482,25 @@ function goHosts(bin: string): Hosts {
           return (JSON.parse(await res.text(), big) as Array<{ id: string; event: string; record: unknown }>).map((d) => ({ id: d.id, event: d.event, data: JSON.stringify(d.record, raw) }));
         },
       };
-      const router = { settled: idle, hydrate: async (h: string) => ({ kernel: kernelOf(h) }), events };
+      // OX5: the router's libp2p host (P2PHost) → the test ops p2p (peerId, handlesOn), p2p-connect, p2p-subscribers;
+      // the acceptance's taps on P2PHost.fetch (M4's `tap`, the several-instances `syncTap`) → the binary's recording
+      // transport: `frames` (every request its nodes sent a peer, with its status or error) and `fault` (one request
+      // whose path ends with `match` dropped before it is sent, or its answer after it came — the tap's two texts).
+      const p2p = {
+        peerId: async (h: string) => (await op({ op: "p2p", handle: h })).peerId as string,
+        handlesOn: async (h: string) => (await op({ op: "p2p", handle: h })).handlesOn as string[],
+        connect: async (h: string, peer: string, addrs: string[] = []) => { await op({ op: "p2p-connect", handle: h, peer, addrs }); },
+        subscribers: async (h: string, topic: string) => (await op({ op: "p2p-subscribers", handle: h, topic })).result as string[],
+        frames: async (clear = false) => (await op({ op: "frames", ...(clear ? { clear: true } : {}) })).result as GoFrame[],
+        fault: async (match: string, when: "before" | "after") => { await op({ op: "fault", match, when, once: true }); },
+      };
+      const router = { settled: idle, hydrate: async (h: string) => ({ kernel: kernelOf(h) }), events, p2p };
       return { host: { router }, exchange, pools, db, stop: async () => { await r.stop(); db.close(); an?.close(); } } as unknown as Running;
     },
   };
 }
 const hosts: Hosts = GO ? goHosts(OX_BIN) : { firstRun, main, startExchange };
-if (GO) process.stdout.write(`  (the go target: ${OX_BIN}; milestone G5a's sections — the first run, the gate, the claim, the pages — OX2's: the enable, disable, terms, the paid enable, discovery, the restarts — and OX4's: the reads, pools, stats, history)\n`);
+if (GO) process.stdout.write(`  (the go target: ${OX_BIN}; every section — G5a's, OX2's, OX4's, the relay's (OX3), the upgrade from a folder (OX_SWAP_APP_DIR) — through the binary)\n`);
 
 // ---------------------------------------------------------------- the host
 const home = mkdtempSync(join(tmpdir(), "ox-accept-"));
@@ -1049,10 +1065,6 @@ try {
     }
   }
 
-  // The go target (OX2, OX4): the pools, stats and history sections above run on it (OX4); the relay sections below are
-  // OX3's — not run on it yet.
-  if (GO) process.stdout.write("  (the go target: the relay sections are OX3's: not run)\n");
-  if (!GO) {
   // ------------------------------------------------ the host is the relay (0.17.0; skein-amm 0.44.0): one swap in flight per pool
   // Two, then three, swaps on ONE pool output, relayed at once through the HOST's relay (host/relay.ts `Relay.swap`,
   // what POST /@<B>/amm/swap runs; the validator this node: Router.dispatch) before either is admitted: the validator
@@ -1082,10 +1094,10 @@ try {
     let z: Running | undefined;
     let xh: { run: Running; home: string; R: string; id: string } | undefined;
     try {
-      const fr3 = await firstRun(sk, env3, { imagesDir });
+      const fr3 = await hosts.firstRun(sk, env3, { imagesDir });
       check(!fr3.failed, `race host (${n}): the first run (${fr3.made.join("; ")})`);
       if (ROCKS) await sleep(1500);
-      z = await startExchange(sk, settings(sk, env3, { imagesDir }), { imagesDir });
+      z = await hosts.startExchange(sk, settings(sk, env3, { imagesDir }), { imagesDir });
       await z.exchange.idle();
       await until("the race host's chain at the fixtures' roots", async () => { const t = await (await z!.host.router.hydrate(SWAP)).kernel.chainTip(); return t && t.height >= topH ? t : undefined; });
       // Terms first (the validator signs nothing without them), then B.
@@ -1359,10 +1371,10 @@ try {
     ].join("\n"));
     const env4: Env = { vars: { HOME: process.env.HOME, PATH: process.env.PATH, SKEIN_HOME: home4 }, out: (l) => { if (process.env.VERBOSE) process.stdout.write(`  4| ${l}\n`); }, err: (l) => { process.stdout.write(`  4! ${l}\n`); } };
     const R4 = `http://127.0.0.1:${port4}`;
-    const fr4 = await firstRun(sk, env4, { imagesDir });
+    const fr4 = await hosts.firstRun(sk, env4, { imagesDir });
     check(!fr4.failed, `relaying host: the first run (${fr4.made.join("; ")})`);
     if (ROCKS) await sleep(1500);
-    const w = await startExchange(sk, settings(sk, env4, { imagesDir }), { imagesDir });
+    const w = await hosts.startExchange(sk, settings(sk, env4, { imagesDir }), { imagesDir });
     await w.exchange.idle();
     await until("the relaying host's chain at the fixtures' roots", async () => { const t = await (await w.host.router.hydrate(SWAP)).kernel.chainTip(); return t && t.height >= topH ? t : undefined; });
     await (await claimedAt(w, R4)).configure({ fn: "enable", args: { tokenId: B, beef: Uint8Array.from(ftx.get("token_deploy")!.toAtomicBEEF()) } });
@@ -1374,7 +1386,7 @@ try {
     const st = (await fetch(`${R4}/submit`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-topics": JSON.stringify([tmB]) }, body: Uint8Array.from(ftx.get("pool_deploy")!.toBEEF()) })).status;
     const pools4 = await (await fetch(`${R4}/@${B}/amm/pools`)).json().catch(() => ({})) as { market?: { identityKey?: string } };
     const id = pools4.market?.identityKey ?? "";
-    check(st === 200 && /^0[23][0-9a-f]{64}$/.test(id) && id === w.db.get(B)?.identity && w.host.router.p2p?.peerId(B) !== _peer, `relaying host: the pool's deploy in its overlay (${st}); its market identity ${id.slice(0, 8)}… (its own commission keys); its own node`);
+    check(st === 200 && /^0[23][0-9a-f]{64}$/.test(id) && id === w.db.get(B)?.identity && (await w.host.router.p2p?.peerId(B)) !== _peer, `relaying host: the pool's deploy in its overlay (${st}); its market identity ${id.slice(0, 8)}… (its own commission keys); its own node`);
     return { run: w, home: home4, R: R4, id };
   };
   /**
@@ -1404,10 +1416,10 @@ try {
     const R5 = `http://127.0.0.1:${port5}`;
     let p: Running | undefined;
     try {
-      const fr5 = await firstRun(sk, env5, { imagesDir });
+      const fr5 = await hosts.firstRun(sk, env5, { imagesDir });
       check(!fr5.failed, `swap's pages: a host of its own, the first run (${fr5.made.join("; ")})`);
       if (ROCKS) await sleep(1500);
-      p = await startExchange(sk, settings(sk, env5, { imagesDir }), { imagesDir });
+      p = await hosts.startExchange(sk, settings(sk, env5, { imagesDir }), { imagesDir });
       await p.exchange.idle();
       await until("the pages host's chain at the fixtures' roots", async () => { const t = await (await p!.host.router.hydrate(SWAP)).kernel.chainTip(); return t && t.height >= topH ? t : undefined; });
 
@@ -1524,8 +1536,8 @@ try {
         ...(kernel ? [`SKEIN_KERNEL_BIN=${kernel}`] : []), "",
       ].join("\n"));
       const env5: Env = { vars: { HOME: process.env.HOME, PATH: process.env.PATH, SKEIN_HOME: home5 }, out: (l) => { if (process.env.VERBOSE) process.stdout.write(`  ${tag}| ${l}\n`); }, err: (l) => { process.stdout.write(`  ${tag}! ${l}\n`); } };
-      const fr5 = await firstRun(sk, env5, { imagesDir });
-      const run = await startExchange(sk, settings(sk, env5, { imagesDir }), { imagesDir });
+      const fr5 = await hosts.firstRun(sk, env5, { imagesDir });
+      const run = await hosts.startExchange(sk, settings(sk, env5, { imagesDir }), { imagesDir });
       await run.exchange.idle();
       await until(`${tag}'s chain at the fixtures' roots`, async () => { const t = await (await run.host.router.hydrate(SWAP)).kernel.chainTip(); return t && t.height >= topH ? t : undefined; });
       const R5 = `http://127.0.0.1:${port5}`;
@@ -1554,7 +1566,7 @@ try {
     const pair = async (tag: string, fx: string[], o: { dialLater?: boolean } = {}) => {
       const v = await exchangeHost(`${tag}-v`, shared.toHex(), { terms: true, fx });
       const h = await exchangeHost(`${tag}-h`, "6e".repeat(32), { fx });
-      const peerId = v.run.host.router.p2p!.peerId(B);
+      const peerId = await v.run.host.router.p2p!.peerId(B);
       const dial = async () => {
         const d = await h.run.host.router.p2p!.connect(B, peerId, [`/ip4/127.0.0.1/tcp/${v.p2pPort}/p2p/${peerId}`]).then(() => "connected", (e: Error) => e.message);
         check(d === "connected", `${tag}: the relaying host dialled the validator's node by its address (${d})`);
@@ -1604,10 +1616,23 @@ try {
       const res = await fetch(`${origin}/@${B}/amm/swap`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ funding: b64(funding), swap: b64(t.toBinary()), pool, validator: b64(Buffer.from(SHARED, "hex")), peerId }) });
       return { status: res.status, ...(await res.json().catch(() => ({})) as Reply) };
     };
-    /** The relaying host's HTTP calls to the validator (P2PHost.fetch), recorded (method, path, query, body bytes); the first swap request dropped `drop`: after V answered it (its answer lost) or before it was sent (V never got it). */
-    const tap = (p2p: NonNullable<Running["host"]["router"]["p2p"]>, drop?: "after" | "before") => {
+    type Frame = { method: string; path: string; query: string; topics?: string; hex: string };
+    /**
+     * The relaying host's HTTP calls to the validator (P2PHost.fetch), recorded (method, path, query, body bytes); the
+     * first swap request dropped `drop`: after V answered it (its answer lost) or before it was sent (V never got it).
+     * Read with the function it returns. The go target (OX5): the binary's recording transport — `frames` cleared now,
+     * then read; `fault {match: "/amm/validator/swap", when: drop, once}` (the same two texts thrown at the relay).
+     */
+    const tap = async (run: Running, drop?: "after" | "before"): Promise<() => Promise<Frame[]>> => {
+      if (GO) {
+        const g = run.host.router.p2p as unknown as GoP2P;
+        await g.frames(true);
+        if (drop) await g.fault("/amm/validator/swap", drop);
+        return async () => (await g.frames()).map((f) => ({ method: f.method, path: f.path, query: f.query ? `?${f.query}` : "", ...(f.topics ? { topics: f.topics } : {}), hex: f.hex }));
+      }
+      const p2p = run.host.router.p2p!;
       const real = p2p.fetch.bind(p2p);
-      const frames: Array<{ method: string; path: string; query: string; topics?: string; hex: string }> = [];
+      const frames: Frame[] = [];
       let pending: "after" | "before" | undefined = drop;
       p2p.fetch = (async (h: string, peer: string, url: string | URL, init: { method?: string; headers?: Record<string, string>; body?: unknown } = {}) => {
         const u = new URL(String(url), "http://x");
@@ -1624,7 +1649,7 @@ try {
         }
         return await real(h, peer, url, init as never);
       }) as typeof p2p.fetch;
-      return frames;
+      return async () => frames;
     };
     const facts = async (origin: string, name: string) => await (await fetch(`${origin}/@${B}/events/${name}`)).json().catch(() => []) as Array<{ record?: Record<string, unknown> }>;
     const fund = ftx.get("fund")!, pd = ftx.get("pool_deploy")!, buy = ftx.get("swap_bsv_in")!;
@@ -1633,14 +1658,15 @@ try {
     for (const drop of ["after", "before"] as const) {
       const p = await pair(`lost-${drop}`, ["pool_deploy"]);
       try {
-        const frames = tap(p.h.run.host.router.p2p!, drop);
+        const frames = await tap(p.h.run, drop);
         const t = await rebuilt(buy, pd, [{ tx: fund, vout: 1 }], p.relayId);
         const id = Buffer.from(swapIdOf(Array.from(t.toBinary()))).toString("hex");
         const t0 = Date.now();
         const got = await relayVia(p.h.R, Array.from(fund.toAtomicBEEF()), t, `${pd.id("hex")}_0`, p.peerId);
         const ms = Date.now() - t0;
-        const swaps = frames.filter((f) => f.method === "POST" && f.path === `/@${B}/amm/validator/swap`);
-        const reads = frames.filter((f) => f.method === "GET" && f.path === `/@${B}/amm/validator/outcome` && f.query === `?swap=${id}`);
+        const fs = await frames();
+        const swaps = fs.filter((f) => f.method === "POST" && f.path === `/@${B}/amm/validator/swap`);
+        const reads = fs.filter((f) => f.method === "GET" && f.path === `/@${B}/amm/validator/outcome` && f.query === `?swap=${id}`);
         const outcomes = await facts(p.v.R, `amm/swap/${id}`);
         const row = got.txid ? await (await fetch(`${p.h.R}/@${B}/amm/trades?txid=${got.txid}`)).json().catch(() => undefined) as { poolId?: string } | undefined : undefined;
         if (drop === "after") {
@@ -1691,9 +1717,10 @@ try {
         }
         const before = { v: await verdictAt(p.v.R, sId), chain: (await facts(p.v.R, `chain/tx/${sId}`)).length };
         if (mode === "delivered" && (before.v !== undefined || before.chain !== 0)) process.stdout.write("  (E1: S reached the validator before the relay asked — the live sync won the race)\n");
-        const frames = tap(p.h.run.host.router.p2p!);
+        const tapped = await tap(p.h.run);
         const t = await rebuilt(sell, buy, [{ tx: S, vout: 0 }, { tx: fund, vout: 2 }], p.relayId);
         const got = await relayVia(p.h.R, Array.from(S.toAtomicBEEF()), t, `${buy.id("hex")}_0`, p.peerId);
+        const frames = await tapped();
         const kinds = frames.map((f) => `${f.method} ${f.path.replace(`/@${B}`, "")}`);
         const submits = kinds.filter((k) => k === "POST /submit").length, swaps = kinds.filter((k) => k === "POST /amm/validator/swap").length;
         const vS = await verdictAt(p.v.R, sId);
@@ -1723,7 +1750,7 @@ try {
         const S = await staged();
         const sub = await submitTo(v.R, S);
         const t = await rebuilt(sell, buy, [{ tx: S, vout: 0 }, { tx: fund, vout: 2 }], v.run.db.get(B)!.identity!);
-        const got = await relayVia(v.R, Array.from(S.toAtomicBEEF()), t, `${buy.id("hex")}_0`, v.run.host.router.p2p!.peerId(B));
+        const got = await relayVia(v.R, Array.from(S.toAtomicBEEF()), t, `${buy.id("hex")}_0`, await v.run.host.router.p2p!.peerId(B));
         check(sub.status === 200 && (await verdictAt(v.R, S.id("hex"))) === "admitted" && got.ok === true,
           `same node: the staged S submitted to this host first (the page's own submission) is admitted before the swap; the tokens-in swap relayed to this node's validator accepted (${got.ok ? String(got.txid).slice(0, 8) + "…" : `${got.reason}: ${got.detail}`})`);
       } finally { await v.run.stop().catch(() => {}); if (!process.env.KEEP) rmSync(v.home, { recursive: true, force: true }); }
@@ -1739,13 +1766,21 @@ try {
       let h2 = await exchangeHost("multi-2", "72".repeat(32), { fx: ["pool_deploy"], multi: true });
       const homes = [h1.home, h2.home];
       try {
-        const on1 = h1.run.host.router.p2p!.handlesOn(B).sort(), on2 = h2.run.host.router.p2p!.handlesOn(B).sort();
+        const on1 = (await h1.run.host.router.p2p!.handlesOn(B)).sort(), on2 = (await h2.run.host.router.p2p!.handlesOn(B)).sort();
         const want = [A, B, DISCOVERY].sort();
         check(JSON.stringify(on1) === JSON.stringify(want) && JSON.stringify(on2) === JSON.stringify(want),
           `several instances: each host's one node carries B, A and discovery (host 1 ${JSON.stringify(on1.map((x) => x.slice(0, 8)))}, host 2 ${JSON.stringify(on2.map((x) => x.slice(0, 8)))})`);
-        const peer1 = h1.run.host.router.p2p!.peerId(B);
-        /** Host 2's sync requests (P2PHost.fetch to host 1's node): method, path, X-Topics, status. */
-        const syncTap = (run: Running) => {
+        const peer1 = await h1.run.host.router.p2p!.peerId(B);
+        /**
+         * Host 2's sync requests (P2PHost.fetch to host 1's node): method, path, X-Topics, status; read with the function
+         * it returns. The go target (OX5): the binary's recording transport, every request since the process started
+         * (`frames`, not cleared: a restarted binary's reconcile is recorded even when it ran before the tap's install).
+         */
+        const syncTap = (run: Running): () => Promise<string[]> => {
+          if (GO) {
+            const g = run.host.router.p2p as unknown as GoP2P;
+            return async () => (await g.frames()).map((f) => f.error !== undefined ? `${f.method} ${f.path} → ${f.error}` : `${f.method} ${f.path} x-topics=${f.topics || "-"} → ${f.status}`);
+          }
           const p2p = run.host.router.p2p!;
           const real = p2p.fetch.bind(p2p);
           const seen: string[] = [];
@@ -1757,19 +1792,19 @@ try {
               return r;
             } catch (e) { seen.push(`${init.method ?? "GET"} ${u.pathname} → ${(e as Error).message}`); throw e; }
           }) as typeof p2p.fetch;
-          return seen;
+          return async () => seen;
         };
         const dial2 = async () => await h2.run.host.router.p2p!.connect(B, peer1, [`/ip4/127.0.0.1/tcp/${h1.p2pPort}/p2p/${peer1}`]).then(() => "connected", (e: Error) => e.message);
         let seen = syncTap(h2.run);
         const d = await dial2();
         // The gossip mesh between the two nodes on B's topics (the announcement's carrier).
-        const meshed = await until("host 1 sees host 2 on B's topic", async () => h1.run.host.router.p2p!.subscribers(B, tmB).includes(h2.run.host.router.p2p!.peerId(B)) || h1.run.host.router.p2p!.subscribers(B, `${tmB}-live`).includes(h2.run.host.router.p2p!.peerId(B)) ? true : undefined, 30_000);
+        const meshed = await until("host 1 sees host 2 on B's topic", async () => (await h1.run.host.router.p2p!.subscribers(B, tmB)).includes(await h2.run.host.router.p2p!.peerId(B)) || (await h1.run.host.router.p2p!.subscribers(B, `${tmB}-live`)).includes(await h2.run.host.router.p2p!.peerId(B)) ? true : undefined, 30_000);
         await sleep(2_000);
         // Live: S (the taker's tokens of pool_deploy:1, moved to itself) submitted to host 1 only.
         const S = await staged();
         const sub = await submitTo(h1.R, S);
         const live = await until("S on host 2 by the live sync", async () => (await verdictAt(h2.R, S.id("hex"))) === "admitted" ? true : undefined, 60_000);
-        const liveSync = seen.filter((l) => l.includes("/amm/syncFrame"));
+        const liveSync = (await seen()).filter((l) => l.includes("/amm/syncFrame"));
         check(d === "connected" && !!meshed && sub.status === 200 && !!live && liveSync.length > 0 && liveSync.every((l) => l.includes(`x-topics=${tmB}`) && l.endsWith("→ 200")),
           `several instances, LIVE sync: a transfer of B (${S.id("hex").slice(0, 8)}…) admitted on host 1 arrived on host 2 (admitted) — host 2's sync requests over the direct connection: ${[...new Set(liveSync)].join("; ").replaceAll(B, "<B>")}`);
         // Host 2 remembers host 1 as a peer of B's topic (its beat kept) before it stops.
@@ -1781,13 +1816,13 @@ try {
         const sub2 = await fetch(`${h1.R}/submit`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-topics": JSON.stringify([tmB]) }, body: Uint8Array.from(buyTx.toBEEF()) });
         check(sub2.status === 200 && (await verdictAt(h1.R, buyTx.id("hex"))) === "admitted", `several instances: while host 2 is stopped, host 1 admits ${buyTx.id("hex").slice(0, 8)}… (${sub2.status})`);
         const t0 = Date.now();
-        const run2 = await startExchange(sk, settings(sk, h2.env, { imagesDir }), { imagesDir });
+        const run2 = await hosts.startExchange(sk, settings(sk, h2.env, { imagesDir }), { imagesDir });
         h2 = { ...h2, run: run2 };
         seen = syncTap(run2);
         await run2.exchange.idle();
         const recon = await until("the swap on host 2 by the reconcile after its restart", async () => (await verdictAt(h2.R, buyTx.id("hex"))) === "admitted" ? true : undefined, 300_000);
-        const reconSync = seen.filter((l) => l.includes("/amm/syncFrame"));
-        const on2b = run2.host.router.p2p!.handlesOn(B).sort();
+        const reconSync = (await seen()).filter((l) => l.includes("/amm/syncFrame"));
+        const on2b = (await run2.host.router.p2p!.handlesOn(B)).sort();
         check(!!recon && JSON.stringify(on2b) === JSON.stringify(want) && reconSync.length > 0 && reconSync.every((l) => l.includes(`x-topics=${tmB}`) && l.endsWith("→ 200")),
           `several instances, RECONCILE after a restart: host 2 (again B, A and discovery on its node) took ${buyTx.id("hex").slice(0, 8)}… admitted on host 1 while it was stopped (${Date.now() - t0} ms; its sync requests: ${[...new Set(reconSync)].join("; ").replaceAll(B, "<B>")})`);
       } finally {
@@ -1891,15 +1926,13 @@ try {
     check(r2.status === 200 && (r2.body[tmZ]?.outputsToAdmit ?? []).includes(0) && rNow?.[0]?.record?.status === "mined", `R recorded rejected, then submitted with its proof: admitted (${r2.status} ${JSON.stringify(r2.body)}; chain/tx ${JSON.stringify(rNow?.[0]?.record?.status)})`);
     }
   }
-  } // the go target: the relay sections end here (OX3's)
 
   // ------------------------------------------------ disable, enable again
   await send({ fn: "disable", args: { tokenId: A } });
   const off = await until("A stopped", async () => (await get(`/@${A}/amm/token`)).status === 404 ? true : undefined);
   await x.exchange.idle();
   check(!!off && x.db.get(A)?.status === "disabled" && (await getJson(`/@${SWAP}/amm/tokens`))[0].status === "disabled", "disable: swap's row disabled; the instance stopped (404 at /@<A>)");
-  if (GO && (await get("/amm/pools")).status === 404) process.stdout.write("  (the go target: GET /amm/pools 404 — the pools are OX4's: \"A's pools gone\" not checked)\n");
-  else check(!((await getJson("/amm/pools")) as Array<{ tokenId?: string }>).some((y) => y.tokenId === A), "…GET /amm/pools after the disable: A's pools gone");
+  check(!((await getJson("/amm/pools")) as Array<{ tokenId?: string }>).some((y) => y.tokenId === A), "…GET /amm/pools after the disable: A's pools gone");
   const again1 = await send({ fn: "enable", args: { tokenId: A } });
   const on = await until("A started", async () => (await get(`/@${A}/amm/token`)).status === 200 ? true : undefined);
   await x.exchange.idle();
@@ -2127,9 +2160,6 @@ try {
   await x.exchange.idle();
   check(x.db.get(A)?.status === "disabled", `restart with the host's table out of step (A enabled there, disabled on swap): reconciled to swap — A ${x.db.get(A)?.status}`);
 
-  // The go target (OX2) ends here: the upgrade below needs the packaged swap app read from a directory
-  // (OX_SWAP_APP_DIR), which waits on skein's host-go (images: install.ts readApp).
-  if (GO) throw new GoTargetDone();
   // ------------------------------------------------ swap's pages follow the package (an upgrade)
   const pkgDir = join(mkdtempSync(join(tmpdir(), "ox-accept-app-")), "swap");
   cpSync(SWAP_APP_DIR, pkgDir, { recursive: true });
@@ -2141,7 +2171,7 @@ try {
   await x.stop();
   x = undefined;
   if (ROCKS) await sleep(1500);
-  x = await startExchange(sk, settings(sk, env, { imagesDir }), { swapAppDir: pkgDir, imagesDir });
+  x = await hosts.startExchange(sk, settings(sk, env, { imagesDir }), { swapAppDir: pkgDir, imagesDir });
   await x.exchange.idle();
   const ver = async () => { const l = await x!.host.router.hydrate(SWAP); const c = await l.kernel.call("head", "amm/app"); return c ? (await l.kernel.store.get(c as never) as { version?: string }).version : undefined; };
   check(lines.some((l) => l.includes(`swap: pages updated to ${bumped} (from ${swapAppVersion()}`)) && await ver() === bumped, `restart with a packaged swap app ${bumped}: installed into swap as root (amm/app ${await ver()})`);
@@ -2164,8 +2194,7 @@ try {
   check(lines.filter((l) => /swap: pages updated to/.test(l)).length === n0 + 1 && await ver() === swapAppVersion(), `restart with the package's own app again: installed back (${await ver()})`);
   rmSync(dirname(pkgDir), { recursive: true, force: true });
 } catch (e) {
-  if (e instanceof GoTargetDone) process.stdout.write("  (the go target: ends before the swap pages' upgrade — OX_SWAP_APP_DIR waits on skein's host-go; the relay sections are OX3's)\n");
-  else check(false, `threw: ${(e as Error).stack}`);
+  check(false, `threw: ${(e as Error).stack}`);
 } finally {
   await x?.stop().catch(() => {});
   await arcade.close();
