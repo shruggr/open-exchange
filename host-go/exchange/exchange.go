@@ -4,29 +4,42 @@
 // back: swap's log is the fact, the host's instance table is derived state, rebuilt from swap's heads at every
 // start (Reconcile).
 //
+//	amm/token/<tokenId> {state: enabled, tokenId, beef, terms?, market?}   no instance <tokenId>: one from the image
+//	                       `token`, born owned by the host's key, routed by [tm_color_<id>, ls_color_<id>,
+//	                       ls_amm_<id>], created DISABLED; the deploy fed in as the event amm/deploy {kind: "deploy",
+//	                       beef} (its row's check hands the BEEF to the chain app's validate; the chain stage records
+//	                       it; the step registers the token's topic and lookups), then the deploy BEEF delivered to
+//	                       the instance's /amm/sync (the registered topic judges it), then started (enabled, routed by
+//	                       its three names), then `terms` and `market` as root's requests to /amm/validator and
+//	                       /amm/market; refused at its check → the instance left disabled (no instance removal; an
+//	                       enable with a good BEEF feeds it). An instance there already: started if stopped, its
+//	                       deploy fed in if it has no token yet.
+//	amm/token/<tokenId> {state: disabled, tokenId}   the instance stopped (disabled; off its libp2p node). Not removed.
+//	amm/token-terms/<tokenId> {tokenId, terms}       root's terms for one token: sent to its instance as root's `terms`
+//	                       request to /amm/validator (a map, or null = market only). No instance: said, nothing else.
 //	amm/claim {claimant}   the first wallet's claim on swap: the role amm.admin granted to the claimant on swap by
 //	                       root's request to /kernel/grant (the host's key is root on swap: swap is born owned by it);
 //	                       the claimant configures (/amm/configure, role amm.admin), it is not root. Already granted:
 //	                       nothing sent.
 //	amm/discovery {on}     the instance `discovery` (made on the first run) started / stopped.
 //
-// Built in this package so far (plan-go-host-g3-g5.md G5(e) OX1, and what milestone G5a's checks reach): the claim
-// → grant, the reconcile's claim and discovery halves, the swap pages' version check. The token reactions
-// (amm/token/…, amm/token-terms/…), the reconcile's token half and the swap app's install are OX2's: until then
-// such a fact is said and not acted on.
+// At start, before the reconcile: the packaged swap app (the embedded swap image's apps/swap) installed into swap
+// when its version differs from the installed one (UpdateSwap). The reconcile then rebuilds the instance table from
+// swap's heads. (exchange.ts updateInstances — the token and discovery instances' apps by {url, hash} — is inert
+// while the images name their apps by folder: not ported, plan-go-host-g3-g5.md G5(b).)
 //
 // Each reaction is idempotent and logged; they run one at a time, in the order handed over.
 package exchange
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"regexp"
 	"strings"
 	"sync"
 
 	"github.com/shruggr/skein/host-go/compose"
+	"github.com/shruggr/skein/host-go/images"
 	"github.com/shruggr/skein/host-go/index"
 	"github.com/shruggr/skein/host-go/wallet"
 
@@ -67,8 +80,12 @@ type Options struct {
 	// Rand: the root requests' nonces (nil: crypto/rand).
 	Rand io.Reader
 	Log  func(line string)
-	// SwapAppVersion is the packaged swap app's version (the embedded swap image's apps/swap).
-	SwapAppVersion string
+	// SwapApp is the packaged swap app as an install reads it (exchange.ts swapAppDir: the embedded swap image's
+	// apps/swap, its objects as Records), installed into swap at start when its version differs (UpdateSwap).
+	SwapApp *images.AppTree
+	// Modules: where a bin/<x>.cid program's module may come from when the instance lacks it (exchange.ts: skein's
+	// wasm directory's objects; here the embedded images' objects).
+	Modules images.Objects
 }
 
 // Exchange is the host's reactions over a composed host.
@@ -98,8 +115,17 @@ func (x *Exchange) Watch() (func(), error) {
 func (x *Exchange) Event(name string, rec map[string]any) {
 	x.enqueue(name, func() error {
 		switch {
-		case strings.HasPrefix(name, TokenEvent), strings.HasPrefix(name, TermsEvent):
-			x.say(fmt.Sprintf("swap: %s: a token reaction, not in this build (OX2): not acted on", name))
+		case strings.HasPrefix(name, TokenEvent):
+			state, present := rec["state"]
+			switch state {
+			case "disabled":
+				return x.TokenDisabled(rec)
+			case "enabled":
+				return x.TokenEnabled(rec)
+			}
+			x.say("swap: " + name + ": state " + jsText(state, present) + ": no reaction")
+		case strings.HasPrefix(name, TermsEvent):
+			return x.TokenTerms(rec)
 		case name == DiscoveryEvent:
 			on, _ := rec["on"].(bool)
 			return x.Discovery(on)
@@ -150,4 +176,3 @@ func (x *Exchange) Idle(ctx context.Context) error {
 		}
 	}
 }
-
