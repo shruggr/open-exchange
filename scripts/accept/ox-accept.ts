@@ -332,6 +332,112 @@ async function zeroConfig(): Promise<void> {
 if ((process.env.OX_ACCEPT_ZERO ?? "").toLowerCase() === "on") await zeroConfig().catch((e) => check(false, `zero config threw: ${(e as Error).stack}`));
 else process.stdout.write("  (zero config skipped: it dials the real testnet; OX_ACCEPT_ZERO=on runs it)\n");
 
+// ---------------------------------------------------------------- the hosts under test (plan-go-host-g3-g5.md G5(d))
+/**
+ * The `Hosts` seam: what the acceptance runs as "the Open Exchange host". OX_ACCEPT_HOST=node (the default): this
+ * package's own TypeScript host in this process (host/cli.ts firstRun, main, startExchange — unchanged). OX_ACCEPT_HOST=go:
+ * the ONE executable (OX_BIN, default host-go/bin/open-exchange-linux-amd64, built by host-go/scripts/build.sh) as a
+ * child process on the same prepared home: firstRun = `open-exchange run` until its exchange is up, its "made …" lines
+ * read, then stopped (SIGTERM); main = the binary with those arguments; startExchange = `open-exchange run` with
+ * SKEIN_TEST_CONTROL=on, its lines into the test's, and the in-process reaches mapped (G5(d)'s table): the exchange's
+ * and the router's idle → the test op `idle`; rootRequest → the test op `local` with a request the test signs with the
+ * home's key file; an instance's tip and grants, host.db → the files, read only. OX1 (milestone G5a) runs the first
+ * run, the gate and the claim (the sections down to the claim) and the pages on the go target; the rest is OX2-OX5's.
+ */
+const GO = (process.env.OX_ACCEPT_HOST ?? "node") === "go";
+if (!["node", "go"].includes(process.env.OX_ACCEPT_HOST ?? "node")) throw new Error(`OX_ACCEPT_HOST is node (default) or go, not ${process.env.OX_ACCEPT_HOST}`);
+const OX_BIN = resolve(process.env.OX_BIN ?? join(OX_ROOT, "host-go", "bin", "open-exchange-linux-amd64"));
+interface Hosts {
+  firstRun: (sk: Parameters<typeof firstRun>[0], env: Env, o?: { imagesDir?: string }) => ReturnType<typeof firstRun>;
+  main: (argv: string[], env: Env) => Promise<number>;
+  startExchange: (sk: Parameters<typeof startExchange>[0], env: Env, o?: { imagesDir?: string }) => Promise<Running>;
+}
+/** The go target's end (OX1): thrown after the sections it runs; not a failure. */
+class GoTargetDone extends Error {}
+function goHosts(bin: string): Hosts {
+  if (!existsSync(bin)) throw new Error(`OX_ACCEPT_HOST=go: no binary at ${bin} (host-go/scripts/build.sh, or OX_BIN)`);
+  const homeOf = (env: Env) => env.vars.SKEIN_HOME!;
+  /** `open-exchange run` on env's home until its exchange is up (its "swap's events wired" line) or it exits. */
+  const spawnRun = async (env: Env, extra: Record<string, string> = {}) => {
+    const child = spawn(bin, ["run"], { env: { ...env.vars, ...extra } as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"] });
+    const own: string[] = [];
+    let exited: number | null | undefined;
+    const exit = new Promise<void>((r) => child.on("exit", (c) => { exited = c; r(); }));
+    const take = (to: (l: string) => void) => { let buf = ""; return (b: Buffer) => { buf += b.toString("utf8"); for (let i = buf.indexOf("\n"); i >= 0; i = buf.indexOf("\n")) { const l = buf.slice(0, i); buf = buf.slice(i + 1); own.push(l); to(l); } }; };
+    child.stdout!.on("data", take(env.out));
+    child.stderr!.on("data", take(env.err));
+    const up = await until("open-exchange run: its exchange up", () => exited !== undefined ? "exited" : own.some((l) => l.startsWith("open-exchange: swap's events wired")) ? "up" : undefined, 180_000);
+    const stop = async () => {
+      if (exited === undefined) {
+        child.kill("SIGTERM");
+        await Promise.race([exit, sleep(120_000)]);
+        if (exited === undefined) { child.kill("SIGKILL"); await exit; }
+      }
+      return exited;
+    };
+    return { up: up === "up", own, stop, exited: () => exited };
+  };
+  return {
+    firstRun: async (_sk, env) => {
+      const r = await spawnRun(env);
+      await r.stop();
+      // The TypeScript host's lines: "made <settings | the host's key …>" one each, then "made swap (…), discovery (…), …".
+      const made = r.own.flatMap((l) => /^open-exchange: made (.*)$/.exec(l)?.[1]?.split(/, (?=(?:swap|discovery|discovery's) )/) ?? []);
+      return { made, ...(r.up ? {} : { failed: true }) };
+    },
+    main: async (argv, env) => {
+      const r = spawnSync(bin, argv, { env: env.vars as NodeJS.ProcessEnv, encoding: "utf8" });
+      for (const l of r.stdout.split("\n").filter(Boolean)) env.out(l);
+      for (const l of r.stderr.split("\n").filter(Boolean)) env.err(l);
+      return r.status ?? 1;
+    },
+    startExchange: async (_sk, env) => {
+      const home = homeOf(env);
+      const r = await spawnRun(env, { SKEIN_TEST_CONTROL: "on" });
+      if (!r.up) { await r.stop(); throw new Error(`open-exchange run exited (${r.exited()}) before its exchange was up`); }
+      const sock = join(home, sk.control.CONTROL_SOCKET);
+      const op = async (line: Record<string, unknown>) => {
+        const a = await sk.control.controlRequest(sock, line as never, 600_000) as unknown as Record<string, any> | undefined;
+        if (!a) throw new Error(`no host answers on ${sock}`);
+        if (!a.ok) throw new Error(a.error);
+        return a;
+      };
+      const idle = async () => { await op({ op: "idle" }); };
+      const db = new sk.instances.HostDb(join(home, "host.db"), { readOnly: true });
+      const tip = async (h: string) => {
+        const st = sk.stores.openStoreFile(sk.indexStore.storeSpec(db.get(h)!), { readOnly: true }) as unknown as { state(): { log: unknown }; close(): void };
+        try { return st.state().log; } finally { st.close(); }
+      };
+      const wallet = keyWallet(sk.hostenv.parseKey(readFileSync(join(home, "key"), "utf8").trim(), "the host's key"));
+      const exchange = {
+        idle,
+        /** Root's request (the host key's signed record, signed here from the key file) through the test op `local`: refused or ≥ 400 → thrown with its answer. */
+        rootRequest: async (h: string, path: string, body: Record<string, unknown>) => {
+          const recipient = db.get(h)?.identity;
+          if (!recipient) throw new Error(`no instance ${h}`);
+          const request = await sk.raw.signRequest(wallet as never, { recipient, payload: sk.raw.requestPayload("POST", path, body) });
+          const a = await op({ op: "local", handle: h, record: Buffer.from(sk.cid.encode(request).bytes).toString("base64") });
+          if (a.status >= 400) throw Object.assign(new Error(`${path}: ${a.status} ${a.code ?? ""} ${a.reason ?? ""}`), { answer: { status: a.status, code: a.code, reason: a.reason } });
+          return { status: a.status as number, body: Buffer.from(a.body ?? "", "base64") };
+        },
+        holders: async (h: string, role: string) => {
+          const t = localTarget(env.vars, h, keyWallet(admin));
+          try {
+            const v = await t.view();
+            const root = v.heads.find((x) => x.name === "grants")?.root;
+            const g = root ? await v.store.get(root) as { roles?: Record<string, Uint8Array[]> } : undefined;
+            return (g?.roles?.[role] ?? []).map((b) => Buffer.from(b).toString("hex"));
+          } finally { await t.close(); }
+        },
+      };
+      const router = { settled: idle, hydrate: async (h: string) => ({ kernel: { idle, tip: () => tip(h) } }) };
+      return { host: { router }, exchange, db, stop: async () => { await r.stop(); db.close(); } } as unknown as Running;
+    },
+  };
+}
+const hosts: Hosts = GO ? goHosts(OX_BIN) : { firstRun, main, startExchange };
+if (GO) process.stdout.write(`  (the go target: ${OX_BIN}; milestone G5a's sections — the first run, the gate, the claim, the pages)\n`);
+
 // ---------------------------------------------------------------- the host
 const home = mkdtempSync(join(tmpdir(), "ox-accept-"));
 const imagesDir = testImages(join(home, "images"));
@@ -384,18 +490,18 @@ try {
 
   // ------------------------------------------------ the first run (host.env and the key given: it makes the instances)
   const t0 = Date.now();
-  const fr = await firstRun(sk, env, { imagesDir });
+  const fr = await hosts.firstRun(sk, env, { imagesDir });
   check(!fr.failed && fr.made.some((m) => m.startsWith(`${SWAP} `)) && fr.made.some((m) => m.startsWith(`${DISCOVERY} `)), `the first run: made ${fr.made.join("; ")} (${Date.now() - t0} ms)`);
   check(lines.some((l) => /made .*swap \(the pages; owned by the host's key, unclaimed\)/.test(l)), "the first run says: swap made, owned by the host's key, unclaimed");
   check(readFileSync(join(home, "host.env"), "utf8").includes("SKEIN_ARC_TOKEN=t\n") && !readFileSync(join(home, "host.env"), "utf8").includes("#"), "the given host.env kept as it was (its lines win; nothing appended)");
-  const old = await main(["setup"], { ...env, err: (l) => lines.push(`ERR ${l}`) });
+  const old = await hosts.main(["setup"], { ...env, err: (l) => lines.push(`ERR ${l}`) });
   check(old === 2 && lines.some((l) => /open-exchange setup: gone since 0\.6\.0/.test(l)), `open-exchange setup: gone (exit ${old})`);
-  const again = await firstRun(sk, env, { imagesDir });
+  const again = await hosts.firstRun(sk, env, { imagesDir });
   check(!again.failed && again.made.length === 0, "the first run again: a no-op (everything exists)");
   if (ROCKS) await sleep(1500); // the one-shot's kernel process lets the database go
 
   // ------------------------------------------------ run
-  x = await startExchange(sk, settings(sk, env, { imagesDir }), { imagesDir });
+  x = await hosts.startExchange(sk, settings(sk, env, { imagesDir }), { imagesDir });
   const r = x.host.router;
   await x.exchange.idle();
   keep(x, SWAP); keep(x, DISCOVERY);
@@ -457,6 +563,71 @@ try {
   };
   /** The admin's request to /amm/configure (BRC-104, as the Settings page sends it): its answer. */
   const send = async (body: Record<string, unknown>) => await adm.configure(body);
+
+  // ------------------------------------------------ the go target (OX1, milestone G5a): the pages, then its end
+  if (GO) {
+    // The pages the binary embeds (the swap image's apps/swap, packed from the committed tree): GET / and every asset
+    // index.html names, byte for byte the committed apps/swap/www; the 1Color pages at /color/.
+    const bytesAt = async (p: string) => { const r = await fetch(`${R}${p}`); return { status: r.status, bytes: Buffer.from(await r.arrayBuffer()) }; };
+    const index = await bytesAt("/");
+    const html = index.bytes.toString("utf8");
+    const assets = [...new Set([...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+)"/g)].map((m) => m[1]!))];
+    const differ: string[] = [];
+    if (index.status !== 200 || !index.bytes.equals(readFileSync(join(SWAP_APP_DIR, "www", "index.html")))) differ.push("index.html");
+    let n = 0;
+    for (const a of assets) {
+      const got = await bytesAt(`/${a}`);
+      n += got.bytes.length;
+      if (got.status !== 200 || !got.bytes.equals(readFileSync(join(SWAP_APP_DIR, "www", a)))) differ.push(a);
+    }
+    check(assets.some((a) => /^assets\/index-[^/]+\.js$/.test(a)) && differ.length === 0, `swap's pages (go): GET / and its ${assets.length} assets (${assets.join(", ")}; ${n} bytes) byte-equal to apps/swap/www${differ.length ? ` — DIFFER: ${differ.join(", ")}` : ""}`);
+    const colorTokens = await fetch(`${R}/color/tokens/`);
+    check(colorTokens.status === 200, `swap's pages (go): GET /color/tokens/ ${colorTokens.status}`);
+    // The page client the pages are built from (skein-amm next's @dcasegr/amm-client, as pagesHost loads it) claiming
+    // a fresh binary's exchange as the Settings page does (its wallet's BRC-104-signed requests): a stranger refused
+    // 403 before the claim; claimExchange → claimed, the host's grant; a second claim refused `claimed`; isRoot.
+    const amm = await ammClient();
+    check(!!amm, `swap's pages (go): the page client (${AMM_CLIENT_DIR}) loads`);
+    if (amm) {
+      const home6 = mkdtempSync(join(tmpdir(), "ox-accept-go-pages-"));
+      writeFileSync(join(home6, "key"), `${"5e".repeat(32)}\n`, { mode: 0o600 });
+      const port6 = await freePort(), p2pPort6 = await freePort();
+      writeFileSync(join(home6, "host.env"), [
+        `SKEIN_KEY_FILE=${join(home6, "key")}`, `SKEIN_STORE_SQLITE=${join(home6, "store.sqlite")}`, `SKEIN_ROOT_INSTANCE=${SWAP}`, "SKEIN_NETWORK=regtest",
+        `SKEIN_ROUTER_PORT=${port6}`, `SKEIN_HEADERS_URL=${feedUrl}`, `SKEIN_ARC_URL=${arcade.url}`, "SKEIN_ARC_TOKEN=t", `SKEIN_ARC_EVENTS_URL=${arcade.eventsUrl}`,
+        `SKEIN_LIBP2P_LISTEN=/ip4/127.0.0.1/tcp/${p2pPort6}`, ...P2P_OFF, "",
+      ].join("\n"));
+      const lines6: string[] = [];
+      const env6: Env = { vars: { HOME: process.env.HOME, PATH: process.env.PATH, SKEIN_HOME: home6 }, out: (l) => { lines6.push(l); if (process.env.VERBOSE) process.stdout.write(`  6| ${l}\n`); }, err: (l) => { lines6.push(`ERR ${l}`); process.stdout.write(`  6! ${l}\n`); } };
+      const R6 = `http://127.0.0.1:${port6}`;
+      let p: Running | undefined;
+      try {
+        const fr6 = await hosts.firstRun(sk, env6);
+        p = await hosts.startExchange(sk, env6);
+        await p.exchange.idle();
+        const clientOf = (hex: string) => amm.createClient({ origin: R6, wallet: new amm.sdk4.ProtoWallet(amm.sdk4.PrivateKey.fromHex(hex)) });
+        const stranger = clientOf("4d".repeat(32));
+        const c = clientOf(admin.toHex());
+        const hostId = p.db.get(SWAP)?.identity ?? "";
+        const before = await c.claimStatus();
+        const refused = await stranger.setDefaultTerms({ lpBps: 1, validatorBps: 1, commissionBps: 1 }).then(() => "sent", (e: Error) => e.message);
+        check(!fr6.failed && before.claimed === false && before.identity === hostId && /configure defaults: HTTP 403 ERR_FORBIDDEN/.test(refused),
+          `swap's pages (go): a fresh binary's exchange unclaimed (swap ${String(before.identity).slice(0, 8)}…); a stranger's /amm/configure from the page client refused (${refused.slice(0, 100)})`);
+        const claimed = await c.claimExchange().then((v: boolean) => v, (e: Error) => e.message);
+        const granted = await until("amm.admin granted (go)", async () => { await p!.exchange.idle(); return (await p!.exchange.holders(SWAP, "amm.admin")).includes(ADMIN) ? true : undefined; });
+        const st = await c.claimStatus();
+        check(claimed === true && !!granted && st.claimant === ADMIN.toLowerCase() && lines6.some((l) => l.includes(`claimed: amm.admin on swap granted to ${ADMIN}`)),
+          `swap's pages (go): the page client's claimExchange() — 200, claimant ${String(st.claimant).slice(0, 8)}…; the binary's line "claimed: amm.admin on swap granted to <admin>"`);
+        const second = await stranger.claimExchange().then(() => "claimed", (e: Error) => e.message);
+        check(/claimed already: another wallet is its admin/.test(second), `swap's pages (go): a second claim refused 409 claimed (${second})`);
+        check(await c.isRoot(ADMIN) === true && await c.isRoot(hostId) === false, "swap's pages (go): isRoot — the claimant yes; the host's key no");
+      } finally {
+        await p?.stop().catch(() => {});
+        if (!process.env.KEEP) rmSync(home6, { recursive: true, force: true });
+      }
+    }
+    throw new GoTargetDone();
+  }
 
   // ------------------------------------------------ a block with A's deploy, live
   const hA = mineAlone(dA);
@@ -1893,7 +2064,8 @@ try {
   check(lines.filter((l) => /swap: pages updated to/.test(l)).length === n0 + 1 && await ver() === swapAppVersion(), `restart with the package's own app again: installed back (${await ver()})`);
   rmSync(dirname(pkgDir), { recursive: true, force: true });
 } catch (e) {
-  check(false, `threw: ${(e as Error).stack}`);
+  if (e instanceof GoTargetDone) process.stdout.write("  (the go target: the sections after the claim are OX2-OX5's)\n");
+  else check(false, `threw: ${(e as Error).stack}`);
 } finally {
   await x?.stop().catch(() => {});
   await arcade.close();
