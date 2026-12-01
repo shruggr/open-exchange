@@ -1765,6 +1765,7 @@ try {
       const h1 = await exchangeHost("multi-1", "71".repeat(32), { fx: ["pool_deploy"], multi: true });
       let h2 = await exchangeHost("multi-2", "72".repeat(32), { fx: ["pool_deploy"], multi: true });
       const homes = [h1.home, h2.home];
+      let untap: (() => void) | undefined; // the restart's early tap (Node), put back in the end
       try {
         const on1 = (await h1.run.host.router.p2p!.handlesOn(B)).sort(), on2 = (await h2.run.host.router.p2p!.handlesOn(B)).sort();
         const want = [A, B, DISCOVERY].sort();
@@ -1794,6 +1795,26 @@ try {
           }) as typeof p2p.fetch;
           return async () => seen;
         };
+        /**
+         * The same record for a host about to START (the restart's reconcile): on the Node target the host asks its known
+         * peers while it loads, inside startExchange (router.ts load → askKnownPeers), so a tap installed after
+         * startExchange returns can miss every request. P2PHost.prototype.fetch (the method the sync's requests call)
+         * wrapped NOW, before the host exists, keeping each call with the P2PHost that made it; read for one host's own
+         * (`of(run)`), as the binary's `frames` are read from its start. `restore()` puts the method back.
+         */
+        const syncTapFromStart = (proto: { fetch: (...a: never[]) => Promise<{ status: number }> }) => {
+          const real = proto.fetch;
+          const seen: Array<{ self: unknown; line: string }> = [];
+          proto.fetch = async function (this: unknown, h: string, peer: string, url: string | URL, init: { method?: string; headers?: Record<string, string> } = {}) {
+            const u = new URL(String(url), "http://x");
+            try {
+              const r = await (real as unknown as (...a: unknown[]) => Promise<{ status: number }>).call(this, h, peer, url, init);
+              seen.push({ self: this, line: `${init.method ?? "GET"} ${u.pathname} x-topics=${init.headers?.["x-topics"] ?? "-"} → ${r.status}` });
+              return r;
+            } catch (e) { seen.push({ self: this, line: `${init.method ?? "GET"} ${u.pathname} → ${(e as Error).message}` }); throw e; }
+          } as never;
+          return { of: (run: Running) => async () => seen.filter((s) => s.self === run.host.router.p2p).map((s) => s.line), restore: () => { proto.fetch = real; } };
+        };
         const dial2 = async () => await h2.run.host.router.p2p!.connect(B, peer1, [`/ip4/127.0.0.1/tcp/${h1.p2pPort}/p2p/${peer1}`]).then(() => "connected", (e: Error) => e.message);
         let seen = syncTap(h2.run);
         const d = await dial2();
@@ -1816,16 +1837,22 @@ try {
         const sub2 = await fetch(`${h1.R}/submit`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-topics": JSON.stringify([tmB]) }, body: Uint8Array.from(buyTx.toBEEF()) });
         check(sub2.status === 200 && (await verdictAt(h1.R, buyTx.id("hex"))) === "admitted", `several instances: while host 2 is stopped, host 1 admits ${buyTx.id("hex").slice(0, 8)}… (${sub2.status})`);
         const t0 = Date.now();
+        // Node: host 2's requests recorded from before its restart (syncTapFromStart); the go target: the binary's from its start.
+        const early = GO ? undefined : syncTapFromStart(Object.getPrototypeOf(h1.run.host.router.p2p!));
+        untap = early?.restore;
         const run2 = await hosts.startExchange(sk, settings(sk, h2.env, { imagesDir }), { imagesDir });
         h2 = { ...h2, run: run2 };
-        seen = syncTap(run2);
+        seen = early ? early.of(run2) : syncTap(run2);
         await run2.exchange.idle();
         const recon = await until("the swap on host 2 by the reconcile after its restart", async () => (await verdictAt(h2.R, buyTx.id("hex"))) === "admitted" ? true : undefined, 300_000);
         const reconSync = (await seen()).filter((l) => l.includes("/amm/syncFrame"));
+        untap?.();
+        untap = undefined;
         const on2b = (await run2.host.router.p2p!.handlesOn(B)).sort();
         check(!!recon && JSON.stringify(on2b) === JSON.stringify(want) && reconSync.length > 0 && reconSync.every((l) => l.includes(`x-topics=${tmB}`) && l.endsWith("→ 200")),
           `several instances, RECONCILE after a restart: host 2 (again B, A and discovery on its node) took ${buyTx.id("hex").slice(0, 8)}… admitted on host 1 while it was stopped (${Date.now() - t0} ms; its sync requests: ${[...new Set(reconSync)].join("; ").replaceAll(B, "<B>")})`);
       } finally {
+        untap?.();
         for (const x of [h2.run, h1.run]) await x.stop().catch(() => {});
         if (!process.env.KEEP) for (const hm of homes) rmSync(hm, { recursive: true, force: true });
       }
