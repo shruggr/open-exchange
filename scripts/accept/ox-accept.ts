@@ -342,7 +342,12 @@ else process.stdout.write("  (zero config skipped: it dials the real testnet; OX
  * SKEIN_TEST_CONTROL=on, its lines into the test's, and the in-process reaches mapped (G5(d)'s table): the exchange's
  * and the router's idle → the test op `idle`; rootRequest → the test op `local` with a request the test signs with the
  * home's key file; an instance's tip and grants, host.db → the files, read only. OX1 (milestone G5a) runs the first
- * run, the gate and the claim (the sections down to the claim) and the pages on the go target; the rest is OX2-OX5's.
+ * run, the gate and the claim (the sections down to the claim) and the pages on the go target. OX2 (the exchange)
+ * adds A's deploy and its enable, then — past the pools, history and relay sections (OX3's and OX4's: not run on
+ * the go target yet) — disable / enable again, one token's terms, the paid enable, discovery on / off and the
+ * restarts' reconcile; an instance's chain tip and route table → the test ops chain-tip and routes, its heads and
+ * blocks → its store file read only. The swap pages' upgrade (a bumped packaged app) is not reached: it needs the
+ * packaged app read from a directory (OX_SWAP_APP_DIR), which waits on skein's host-go. The rest is OX3-OX5's.
  */
 const GO = (process.env.OX_ACCEPT_HOST ?? "node") === "go";
 if (!["node", "go"].includes(process.env.OX_ACCEPT_HOST ?? "node")) throw new Error(`OX_ACCEPT_HOST is node (default) or go, not ${process.env.OX_ACCEPT_HOST}`);
@@ -430,13 +435,35 @@ function goHosts(bin: string): Hosts {
           } finally { await t.close(); }
         },
       };
-      const router = { settled: idle, hydrate: async (h: string) => ({ kernel: { idle, tip: () => tip(h) } }) };
+      /** f over a fresh read-only view of h's store file (its heads now, its blocks). */
+      const viewOf = async <T>(h: string, f: (v: Awaited<ReturnType<ReturnType<typeof localTarget>["view"]>>) => Promise<T>) => {
+        const t = localTarget(env.vars, h, keyWallet(admin));
+        try { return await f(await t.view()); } finally { await t.close(); }
+      };
+      const kernelOf = (h: string) => ({
+        idle,
+        tip: () => tip(h),
+        /** The host chain's tip (the test op chain-tip; none yet → undefined, as the kernel's chainTip). */
+        chainTip: async () => {
+          const a = await op({ op: "chain-tip", handle: h }).catch((e: Error) => { if (/no host chain/.test(e.message)) return undefined; throw e; });
+          return a && { height: a.height as number, hash: a.hash as string, root: a.root as string };
+        },
+        /** Its route table (the test op routes). */
+        routes: async () => ({ rows: (await op({ op: "routes", handle: h })).result as Array<Record<string, unknown>> }),
+        /** kernel.call("head", name): the head's root, read from its store file. */
+        call: async (fn: string, name: string) => {
+          if (fn !== "head") throw new Error(`the go target: kernel.call(${JSON.stringify(fn)}) is not mapped`);
+          return await viewOf(h, async (v) => v.heads.find((x) => x.name === name)?.root);
+        },
+        store: { get: async (c: never) => await viewOf(h, async (v) => await v.store.get(c)) },
+      });
+      const router = { settled: idle, hydrate: async (h: string) => ({ kernel: kernelOf(h) }) };
       return { host: { router }, exchange, db, stop: async () => { await r.stop(); db.close(); } } as unknown as Running;
     },
   };
 }
 const hosts: Hosts = GO ? goHosts(OX_BIN) : { firstRun, main, startExchange };
-if (GO) process.stdout.write(`  (the go target: ${OX_BIN}; milestone G5a's sections — the first run, the gate, the claim, the pages)\n`);
+if (GO) process.stdout.write(`  (the go target: ${OX_BIN}; milestone G5a's sections — the first run, the gate, the claim, the pages — and OX2's: the enable, disable, terms, the paid enable, discovery, the restarts)\n`);
 
 // ---------------------------------------------------------------- the host
 const home = mkdtempSync(join(tmpdir(), "ox-accept-"));
@@ -626,7 +653,6 @@ try {
         if (!process.env.KEEP) rmSync(home6, { recursive: true, force: true });
       }
     }
-    throw new GoTargetDone();
   }
 
   // ------------------------------------------------ a block with A's deploy, live
@@ -684,6 +710,9 @@ try {
   const liveL = await until("ls_amm_A-live", async () => { const v = await getJson(`/@${A}/amm/.live/${ammA}-live`) as unknown[] | undefined; return v?.length ? v : undefined; }, 60_000);
   check(!!liveL, `beats on ls_amm_<A>-live (${liveL?.length ?? 0})`);
 
+  // The go target (OX2): the pools, history and relay sections below are OX3's and OX4's — not run on it yet.
+  if (GO) process.stdout.write("  (the go target: the pools, history and relay sections are OX3's and OX4's: not run)\n");
+  if (!GO) {
   // ------------------------------------------------ pools (0.11.0): the host's GET /@<A>/amm/pools and /amm/pools
   // Three deploy pools of A: P0 under A's own identity (beating on tm_color_<A>-live), commission 25 — listed;
   // P1 under a stranger's identity (not beating) — absent; P2 under A's identity, commission 1 < the market's
@@ -1804,13 +1833,15 @@ try {
     check(r2.status === 200 && (r2.body[tmZ]?.outputsToAdmit ?? []).includes(0) && rNow?.[0]?.record?.status === "mined", `R recorded rejected, then submitted with its proof: admitted (${r2.status} ${JSON.stringify(r2.body)}; chain/tx ${JSON.stringify(rNow?.[0]?.record?.status)})`);
     }
   }
+  } // the go target: the pools, history and relay sections end here (OX3's and OX4's)
 
   // ------------------------------------------------ disable, enable again
   await send({ fn: "disable", args: { tokenId: A } });
   const off = await until("A stopped", async () => (await get(`/@${A}/amm/token`)).status === 404 ? true : undefined);
   await x.exchange.idle();
   check(!!off && x.db.get(A)?.status === "disabled" && (await getJson(`/@${SWAP}/amm/tokens`))[0].status === "disabled", "disable: swap's row disabled; the instance stopped (404 at /@<A>)");
-  check(!((await getJson("/amm/pools")) as Array<{ tokenId?: string }>).some((y) => y.tokenId === A), "…GET /amm/pools after the disable: A's pools gone");
+  if (GO && (await get("/amm/pools")).status === 404) process.stdout.write("  (the go target: GET /amm/pools 404 — the pools are OX4's: \"A's pools gone\" not checked)\n");
+  else check(!((await getJson("/amm/pools")) as Array<{ tokenId?: string }>).some((y) => y.tokenId === A), "…GET /amm/pools after the disable: A's pools gone");
   const again1 = await send({ fn: "enable", args: { tokenId: A } });
   const on = await until("A started", async () => (await get(`/@${A}/amm/token`)).status === 200 ? true : undefined);
   await x.exchange.idle();
@@ -2012,7 +2043,7 @@ try {
   await x.stop();
   x = undefined;
   if (ROCKS) await sleep(1500);
-  x = await startExchange(sk, settings(sk, env, { imagesDir }), { imagesDir });
+  x = await hosts.startExchange(sk, settings(sk, env, { imagesDir }), { imagesDir });
   await x.exchange.idle();
   const rows1 = x.db.list().map((r) => `${r.handle}:${r.status}`).sort().join(" ");
   const created1 = lines.filter((l) => /created \S+ .* from the/.test(l)).length;
@@ -2022,14 +2053,25 @@ try {
   await send({ fn: "disable", args: { tokenId: A } });
   await until("A stopped", async () => (await get(`/@${A}/amm/token`)).status === 404 ? true : undefined);
   await x.exchange.idle();
+  if (GO) {
+    // The go target: host.db is the binary's; written here between its stop and its restart.
+    await x.stop();
+    x = undefined;
+    const w = new sk.instances.HostDb(join(home, "host.db"));
+    try { w.setStatus(A, "enabled"); } finally { w.close(); }
+  } else {
   x.db.setStatus(A, "enabled"); // the host's table out of step with swap (as after a crash between the fact and the reaction)
   await x.stop();
   x = undefined;
+  }
   if (ROCKS) await sleep(1500);
-  x = await startExchange(sk, settings(sk, env, { imagesDir }), { imagesDir });
+  x = await hosts.startExchange(sk, settings(sk, env, { imagesDir }), { imagesDir });
   await x.exchange.idle();
   check(x.db.get(A)?.status === "disabled", `restart with the host's table out of step (A enabled there, disabled on swap): reconciled to swap — A ${x.db.get(A)?.status}`);
 
+  // The go target (OX2) ends here: the upgrade below needs the packaged swap app read from a directory
+  // (OX_SWAP_APP_DIR), which waits on skein's host-go (images: install.ts readApp).
+  if (GO) throw new GoTargetDone();
   // ------------------------------------------------ swap's pages follow the package (an upgrade)
   const pkgDir = join(mkdtempSync(join(tmpdir(), "ox-accept-app-")), "swap");
   cpSync(SWAP_APP_DIR, pkgDir, { recursive: true });
@@ -2059,12 +2101,12 @@ try {
   await x.stop();
   x = undefined;
   if (ROCKS) await sleep(1500);
-  x = await startExchange(sk, settings(sk, env, { imagesDir }), { imagesDir });
+  x = await hosts.startExchange(sk, settings(sk, env, { imagesDir }), { imagesDir });
   await x.exchange.idle();
   check(lines.filter((l) => /swap: pages updated to/.test(l)).length === n0 + 1 && await ver() === swapAppVersion(), `restart with the package's own app again: installed back (${await ver()})`);
   rmSync(dirname(pkgDir), { recursive: true, force: true });
 } catch (e) {
-  if (e instanceof GoTargetDone) process.stdout.write("  (the go target: the sections after the claim are OX2-OX5's)\n");
+  if (e instanceof GoTargetDone) process.stdout.write("  (the go target: ends before the swap pages' upgrade — OX_SWAP_APP_DIR waits on skein's host-go; the pools, history and relay sections are OX3's and OX4's)\n");
   else check(false, `threw: ${(e as Error).stack}`);
 } finally {
   await x?.stop().catch(() => {});
