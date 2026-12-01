@@ -4,6 +4,7 @@ go 1.27
 
 require (
 	github.com/bsv-blockchain/go-sdk v1.7.9
+	github.com/mattn/go-sqlite3 v1.14.52
 	github.com/shruggr/skein/host-go v0.0.0
 )
 
@@ -70,7 +71,6 @@ require (
 	github.com/libp2p/zeroconf/v2 v2.2.0 // indirect
 	github.com/marten-seemann/tcp v0.0.0-20210406111302-dfbc87cc63fd // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/mattn/go-sqlite3 v1.14.52 // indirect
 	github.com/miekg/dns v1.1.73 // indirect
 	github.com/mikioh/tcpinfo v0.0.0-20190314235526-30a79bb1804b // indirect
 	github.com/mikioh/tcpopt v0.0.0-20190314235656-172688c1accc // indirect
