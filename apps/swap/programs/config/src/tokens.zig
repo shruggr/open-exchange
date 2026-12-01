@@ -31,8 +31,8 @@ pub const tokens_head = "amm/tokens";
 pub const tokens_kind = "amm-tokens";
 pub const defaults_head = "amm/defaults";
 pub const defaults_kind = "amm-defaults";
-/// Root's box: `amm/admin` (the manifest's mailbox route `admin`).
-pub const admin_box = "amm/admin";
+/// The admin's request row (skein next: `/amm/configure`, role `amm.admin`; `/amm/admin` is the claimant's read).
+pub const configure_path = "/amm/configure";
 /// The AMM lookup's service name for a token, `ls_amm_<assetId>` (src/deploy.zig, 0.22.0: shared
 /// with amm-setup).
 pub const ammLookupName = deploy.ammLookupName;
@@ -331,31 +331,21 @@ pub fn shown(a: Allocator, row: Value) !Value {
 
 // ---------------------------------------------------------------- answers
 
-/// Root's answer: `{fn, request, replyTo, result}`.
-pub fn answer(a: Allocator, func: []const u8, message: ?[]const u8, result: Value) !Value {
+/// A request's answer (skein next: the request row's handler answers it): `{fn, result}`.
+pub fn answer(a: Allocator, func: []const u8, result: Value) !Value {
     return map(a, &.{
         .{ .key = "fn", .value = .{ .text = func } },
-        .{ .key = "request", .value = if (message) |m| .{ .cid = m } else .null },
-        .{ .key = "replyTo", .value = if (message) |m| .{ .cid = m } else .null },
         .{ .key = "result", .value = result },
     });
 }
 
-/// Root's refusal: `{fn, request, replyTo, error: {code, message}}`.
-pub fn refusal(a: Allocator, func: []const u8, message: ?[]const u8, code: []const u8, text: []const u8) !Value {
+/// A request's refusal: `{fn, error: {code, message}}`.
+pub fn refusal(a: Allocator, func: []const u8, code: []const u8, text: []const u8) !Value {
     return map(a, &.{
         .{ .key = "fn", .value = .{ .text = func } },
-        .{ .key = "request", .value = if (message) |m| .{ .cid = m } else .null },
-        .{ .key = "replyTo", .value = if (message) |m| .{ .cid = m } else .null },
         .{ .key = "error", .value = try map(a, &.{
             .{ .key = "code", .value = .{ .text = code } },
             .{ .key = "message", .value = .{ .text = text } },
         }) },
     });
-}
-
-/// A message body that answers a request (`request` or `replyTo` in it): this program's own answer
-/// to root, looped back when root's key is the instance's own (a one-key host) — not a request.
-pub fn isAnswer(body: Value) bool {
-    return body.get("request") != null or body.get("replyTo") != null;
 }

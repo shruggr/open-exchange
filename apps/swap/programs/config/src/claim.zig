@@ -23,8 +23,8 @@ const eql = std.mem.eql;
 
 pub const head = "amm/claim";
 pub const kind = "amm-claim";
-/// The claim's box: `amm/claim` (the manifest's mailbox route `claim`, gated by no role).
-pub const box = "amm/claim";
+/// The claim's request row (skein next): `/amm/claim`, role `user` (any proven sender).
+pub const path = "/amm/claim";
 
 /// A key's lowercase hex.
 pub fn hex(a: Allocator, key: []const u8) ![]const u8 {

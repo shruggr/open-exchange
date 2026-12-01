@@ -214,84 +214,75 @@ test "minLegSats (0.14.0): optional in the defaults and a token's terms, carried
     try testing.expect((try tokens.termsChange(a, rows, try dagjsonValue(a, "{\"tokenId\":\"" ++ id ++ "\",\"terms\":{\"lpFeeBps\":40,\"validatorFeeBps\":6,\"commissionBps\":2,\"minLeg\":1}}"))) == .bad);
 }
 
-test "answers: a body naming its request is an answer, not a request" {
+test "answers (skein next): a request row's handler answers {fn, result} or {fn, error: {code, message}}; no request/replyTo (no answers by message)" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const msg = &w.store.hashCid(.tx, .{1} ** 32);
-    const ans = try tokens.answer(a, "enable", msg, .null);
-    try testing.expect(tokens.isAnswer(ans));
-    try testing.expect(tokens.isAnswer(try tokens.refusal(a, "enable", msg, "bad-args", "no")));
-    try testing.expect(!tokens.isAnswer(try dagjsonValue(a, "{\"fn\":\"enable\",\"args\":{\"tokenId\":\"x\"}}")));
+    const ok = try tokens.answer(a, "enable", .null);
+    try testing.expectEqualStrings("enable", ok.getText("fn").?);
+    try testing.expect(ok.get("result") != null and ok.get("request") == null and ok.get("replyTo") == null);
+    const no = try tokens.refusal(a, "enable", "bad-args", "no");
+    try testing.expectEqualStrings("bad-args", no.get("error").?.getText("code").?);
+    try testing.expect(no.get("request") == null and no.get("replyTo") == null);
 }
 
-test "the swap app's manifest: amm 0.5.0; the role admin gates configure (box amm/admin), claim open (box amm/claim); the reads incl. /admin; the pages; no manager" {
+fn rowOf(m: scbor.Value, path: []const u8) ?scbor.Value {
+    for (m.get("routes").?.array) |r| if (std.mem.eql(u8, scbor.Value.str(r.get("path")) orelse "", path)) return r;
+    return null;
+}
+
+fn strings(v: ?scbor.Value) []const []const u8 {
+    const xs = (v orelse return &.{}).array;
+    const out = std.heap.page_allocator.alloc([]const u8, xs.len) catch @panic("OOM");
+    for (xs, 0..) |x, i| out[i] = scbor.Value.str(x).?;
+    return out;
+}
+
+test "the swap app's manifest (skein next, plan-ox-port PX4): rows under /amm — /amm/configure (amm.admin, configureCheck), /amm/claim (user), /amm/enable (user, chain.beef + enableCheck), the reads; roles names only; no filters, no boxes, no pages row" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
     const m = try dagjson.decode(a, config_manifest);
     try testing.expectEqualStrings("amm", scbor.Value.str(m.get("name")).?);
     try testing.expectEqualStrings("0.28.2", scbor.Value.str(m.get("version")).?);
-    // 0.5.0: the kernel's gate judges a route's function, so the box amm/admin's route names one
-    // (`configure`, every fn in that box) and the role admin gates it; root is not listed (root passes
-    // anything); claim is listed in no role.
+    // Roles declare names only (one role per row): admin, granted as amm.admin by the host to the claimant.
     const roles = m.get("roles").?;
     try testing.expectEqual(@as(usize, 1), roles.map.len);
-    const adm = roles.get("admin").?.array;
-    try testing.expectEqual(@as(usize, 1), adm.len);
-    try testing.expectEqualStrings("configure", scbor.Value.str(adm[0]).?);
-    try testing.expect(roles.get("root") == null);
+    try testing.expect(scbor.Value.str(roles.get("admin")) != null);
+    try testing.expect(m.get("filters") == null);
     try testing.expect(m.get("config") == null); // no token image: the host's images are its own
     try testing.expectEqualStrings("chain/1", scbor.Value.str(m.get("requires").?.array[0]).?);
-    // Only its own program: no token programs in this tree.
     try testing.expectEqual(@as(usize, 1), m.get("programs").?.map.len);
-    var seen: u8 = 0;
-    for (m.get("routes").?.array) |r| {
-        const t = scbor.Value.str(r.get("transport")) orelse "mailbox";
-        const addr = scbor.Value.str(r.get("address")).?;
-        if (std.mem.eql(u8, t, "mailbox") and std.mem.eql(u8, addr, "admin")) {
-            try testing.expectEqualStrings("kernel.beef", scbor.Value.str(r.get("filters").?.array[0]).?);
-            try testing.expectEqualStrings("config.configure", scbor.Value.str(r.get("handler")).?);
-            seen |= 1;
-        }
-        // 0.15.3: the paid enable's payment to the wallet, from the instance itself.
-        if (std.mem.eql(u8, t, "mailbox") and std.mem.eql(u8, addr, "pay")) {
-            try testing.expectEqualStrings("kernel.beef", scbor.Value.str(r.get("filters").?.array[0]).?);
-            try testing.expectEqualStrings("config.pay", scbor.Value.str(r.get("handler")).?);
-        }
-        if (std.mem.eql(u8, t, "mailbox") and std.mem.eql(u8, addr, "claim")) {
-            try testing.expectEqualStrings("config.claim", scbor.Value.str(r.get("handler")).?);
-            seen |= 2;
-        }
-        if (std.mem.eql(u8, t, "http") and std.mem.eql(u8, addr, "/admin")) {
-            try testing.expectEqualStrings("admin", scbor.Value.str(r.get("filters").?.array[0]).?);
-            seen |= 8;
-        }
-        // 0.19.0: no listing requests (the box amm/requests and /requests are gone).
-        try testing.expect(!std.mem.eql(u8, addr, "requests") and !std.mem.eql(u8, addr, "/requests"));
-        if (std.mem.eql(u8, t, "http") and std.mem.eql(u8, addr, "/tokens")) seen |= 4;
-        if (std.mem.eql(u8, t, "http") and std.mem.eql(u8, addr, "/")) seen |= 16;
-        if (std.mem.eql(u8, t, "http") and std.mem.eql(u8, addr, "/defaults")) seen |= 32;
-        // 0.15.3: the paid enable — a BEEF submission: kernel.brc104, kernel.beef, enable-check; the handler enablePaid.
-        if (std.mem.eql(u8, t, "http") and std.mem.eql(u8, addr, "/enable")) {
-            const fs = r.get("filters").?.array;
-            try testing.expectEqual(@as(usize, 3), fs.len);
-            for ([_][]const u8{ "kernel.brc104", "kernel.beef", "enable-check" }, fs) |want, f| try testing.expectEqualStrings(want, scbor.Value.str(f).?);
-            try testing.expectEqualStrings("config.enablePaid", scbor.Value.str(r.get("handler")).?);
-            try testing.expect(r.get("price") == null); // the host sets it, from the admin's price
-            seen |= 128;
-        }
-        if (std.mem.eql(u8, t, "http") and std.mem.eql(u8, addr, "/discovery")) {
-            try testing.expectEqualStrings("discovery", scbor.Value.str(r.get("filters").?.array[0]).?);
-            seen |= 64;
-        }
+    const rs = m.get("routes").?.array;
+    try testing.expectEqual(@as(usize, 7), rs.len);
+    for (rs) |r| {
+        // Rows only: no transport, address, filters, program or fn; every path under the app's own name.
+        for ([_][]const u8{ "transport", "address", "filters", "program", "fn" }) |k| try testing.expect(r.get(k) == null);
+        try testing.expect(std.mem.startsWith(u8, scbor.Value.str(r.get("path")).?, "/amm/"));
+        try testing.expect(std.mem.startsWith(u8, scbor.Value.str(r.get("handler")).?, "amm.config."));
     }
-    try testing.expectEqual(@as(u8, 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128), seen);
-    try testing.expectEqualStrings("config.enableCheck", scbor.Value.str(m.get("filters").?.get("enable-check")).?);
-    try testing.expectEqualStrings("config.admin", scbor.Value.str(m.get("filters").?.get("admin")).?);
-    try testing.expect(m.get("filters").?.get("requests") == null);
-    try testing.expectEqualStrings("config.discovery", scbor.Value.str(m.get("filters").?.get("discovery")).?);
-    try testing.expectEqualStrings(tokens.admin_box, "amm/admin");
+    const cfg = rowOf(m, "/amm/configure").?;
+    try testing.expectEqualStrings("request", scbor.Value.str(cfg.get("kind")).?);
+    try testing.expectEqualStrings("amm.admin", scbor.Value.str(cfg.get("role")).?);
+    try testing.expectEqualDeep(@as([]const []const u8, &.{"amm.config.configureCheck"}), strings(cfg.get("checks")));
+    try testing.expectEqualStrings("amm.config.configure", scbor.Value.str(cfg.get("handler")).?);
+    const cl = rowOf(m, "/amm/claim").?;
+    try testing.expectEqualStrings("user", scbor.Value.str(cl.get("role")).?);
+    try testing.expect(cl.get("checks") == null);
+    try testing.expectEqualStrings("amm.config.claim", scbor.Value.str(cl.get("handler")).?);
+    const en = rowOf(m, "/amm/enable").?;
+    try testing.expectEqualStrings("request", scbor.Value.str(en.get("kind")).?);
+    try testing.expectEqualStrings("user", scbor.Value.str(en.get("role")).?);
+    try testing.expectEqualDeep(@as([]const []const u8, &.{ "chain.beef", "amm.config.enableCheck" }), strings(en.get("checks")));
+    try testing.expectEqualStrings("amm.config.enablePaid", scbor.Value.str(en.get("handler")).?);
+    for ([_][]const u8{ "tokens", "defaults", "discovery", "admin" }) |n| {
+        const r = rowOf(m, try std.fmt.allocPrint(a, "/amm/{s}", .{n})).?;
+        try testing.expectEqualStrings("read", scbor.Value.str(r.get("kind")).?);
+        try testing.expectEqualStrings("anyone", scbor.Value.str(r.get("role")).?);
+        try testing.expectEqualStrings(try std.fmt.allocPrint(a, "amm.config.{s}", .{n}), scbor.Value.str(r.get("handler")).?);
+    }
+    try testing.expectEqualStrings(tokens.configure_path, "/amm/configure");
+    try testing.expectEqualStrings(claim.path, "/amm/claim");
 }
 
 test "discovery: {on} → the record {on, since} and the event discovery-on / discovery-off; the read" {
@@ -331,9 +322,9 @@ test "the claim: the first one recorded {claimant, since} and the event claimed 
     try testing.expectEqual(@as(usize, 2), ev.map.len);
     try testing.expectEqualStrings(khex, (try claim.result(a, &key)).getText("claimant").?);
     try testing.expectEqualStrings(claim.head, "amm/claim");
-    try testing.expectEqualStrings(claim.box, "amm/claim");
-    // The answer to a claim is an answer (an own answer looped back runs nothing).
-    try testing.expect(tokens.isAnswer(try tokens.answer(a, "claim", &w.store.hashCid(.tx, .{2} ** 32), try claim.result(a, &key))));
+    try testing.expectEqualStrings(claim.path, "/amm/claim");
+    // The claim's answer (skein next: the row's handler answers it): {fn: "claim", result: {claimant}}.
+    try testing.expectEqualStrings(khex, (try tokens.answer(a, "claim", try claim.result(a, &key))).get("result").?.getText("claimant").?);
 }
 
 test "the paid enable (0.15.3): one BEEF with the deploy and the payment; enable-check refuses in order — off, no token id, on the list, no deploy, no payment named or not in it (402), under the price (402), replayed (409); else passes with the deploy's own Atomic BEEF; the row keeps the payment" {
@@ -386,9 +377,12 @@ test "the paid enable (0.15.3): one BEEF with the deploy and the payment; enable
     try testing.expectEqual(@as(u16, 402), small.status);
     try testing.expectEqualStrings("ERR_PAYMENT_TOO_SMALL", small.code);
     try testing.expectEqualStrings("ERR_PAYMENT_REPLAYED", (try paid.check(a, sats, &.{}, q, bundle, true)).refused.code);
-    // The 402 answer carries satoshisRequired.
-    const ans = try paid.rejectAnswer(a, none);
-    try testing.expect(std.mem.indexOf(u8, ans.get("answer").?.getBytes("body").?, "\"satoshisRequired\"") != null);
+    // The 402 refusal (skein next: a check rejects, it answers nothing of its own): the reason names satoshisRequired.
+    const ans = (try paid.rejectAnswer(a, none)).get("reject").?;
+    try testing.expectEqual(@as(u64, 402), ans.getUint("status").?);
+    try testing.expectEqualStrings("ERR_PAYMENT_REQUIRED", ans.getText("code").?);
+    try testing.expect(std.mem.indexOf(u8, ans.getText("reason").?, try std.fmt.allocPrint(a, "satoshisRequired {d}", .{sats})) != null);
+    try testing.expect((try paid.rejectAnswer(a, (try paid.check(a, null, &.{}, q, bundle, false)).refused)).get("answer") == null);
     // The paid row: the enable's row and the payment; never the deploy in the read.
     const payer = [_]u8{0x02} ++ [_]u8{0x11} ** 32;
     const pr = try paid.paidRow(a, row, &payer, ptxid, sats);

@@ -1,61 +1,48 @@
 //! The swap app's program `config` (Open Exchange, shruggr/open-exchange#1; skein-amm's amm-config
-//! 0.22.0 moved here and CHANGED, shruggr/skein#164): root's decisions recorded as facts under the
-//! app's own heads and emitted as events the Open Exchange host reacts to. Nothing is asked of
-//! anyone and nothing answers back: no instance manager, no creating/failed states. The decisions
-//! are tokens.zig's and discovery.zig's; this file wires them to the VM.
+//! 0.22.0 moved here and CHANGED, shruggr/skein#164): the admin's decisions recorded as facts under the
+//! app's own heads and emitted as events the Open Exchange host reacts to. The decisions are tokens.zig's,
+//! discovery.zig's, claim.zig's and paid.zig's; this file wires them to the VM.
 //!
-//! **Stepped** (mailbox routes):
+//! skein next (plan-ox-port PX4): rows, not boxes; a request row's handler answers its request.
 //!
-//!   box `amm/admin` (kernel.beef; its route's function `configure` gated by the role admin, granted
-//!   as `amm.admin` — root passes anything, so the host's key can too; 0.5.0):
-//!     {fn: "enable", args: {tokenId, beef?}}   the BEEF (the door checked it and handed the
-//!                       envelope; the wire read back, chain.record.wireOf) must be the token id's
-//!                       deploy (tokens.zig `deployOf`); `beef` may be left out for a token already
-//!                       on the list (its kept `deploy`). The row `enabled` (since now, the BEEF kept
-//!                       as `deploy`) and the event `amm/token/<tokenId>` (0.21.0) `{state: "enabled", tokenId, beef,
-//!                       terms?, market?}` (the defaults at this step). An enabled token enabled again: the
-//!                       same fact again (the host's reaction is idempotent).
+//! **request /amm/configure** (role `amm.admin`: the claimant, granted by the host; root does not pass it;
+//! check `amm.config.configureCheck`; handler `amm.config.configure`), body dag-cbor `{fn, args}`:
+//!     {fn: "enable", args: {tokenId, beef?}}   `beef` the deploy's Atomic BEEF (bytes): the CHECK (door 2,
+//!                       the chain stage 2026-11-30 point 5) refuses a bad token id (400 ERR_BAD_REQUEST) or a
+//!                       BEEF whose subject is not the token id's deploy (400 ERR_BAD_DEPLOY), then hands it to
+//!                       the chain app's `validate` (its refusal the check's, 400 ERR_BEEF; nothing written) and
+//!                       the request on with `args.beef` the chain app's envelope; the chain stage records the
+//!                       BEEF before the handler, which reads it back (`chain.record.wireOf`). `beef` may be left
+//!                       out for a token already on the list (its kept `deploy`). The row `enabled` (since now,
+//!                       the envelope kept as `deploy`) and the event `amm/token/<tokenId>` `{state: "enabled",
+//!                       tokenId, beef, terms?, market?}` (the defaults at this step). An enabled token enabled
+//!                       again: the same fact again (the host's reaction is idempotent).
 //!     {fn: "disable", args: {tokenId}}   a token on the list: the row `disabled`, the event
 //!                       `amm/token/<tokenId>` `{state: "disabled", tokenId}`.
-//!     {fn: "terms", args: {tokenId, terms}}   a token on the list (enabled or disabled); `terms`
-//!                       `{lpFeeBps, validatorFeeBps, commissionBps, minLegSats?}` (checked as the defaults' are)
-//!                       or null (market only): the event `amm/token-terms/<tokenId>` `{tokenId, terms}`
-//!                       (the host sends it to the token instance as root's `terms`); nothing kept
-//!                       here: the token instance's `amm/terms` is the record (0.12.0).
+//!     {fn: "terms", args: {tokenId, terms}}   a token on the list: the event `amm/token-terms/<tokenId>`
+//!                       `{tokenId, terms}` (the host sends it to the token instance as root's `terms`).
 //!     {fn: "defaults", args: {terms?, market?}}   the head `amm/defaults` (tokens.zig `withDefaults`).
-//!     {fn: "discovery", args: {on}}   the head `amm/discovery` `{on, since}` and the event
-//!                       `amm/discovery` `{on}` (discovery.zig).
-//!     {fn: "price", args: {sats | null}}   (0.15.0) the price to enable a token: the head
-//!                       `amm/enable-price` (null: off); `enable-check` reads it (0.15.3: no event) (paid.zig).
-//!     (0.21.0: no `withdraw` — no collecting in this rebuild, HANDOFF-2026-11-09 WALLET + SIGNER
-//!                       "SCOPE": refused as an unknown fn.)
-//!   box `amm/claim` (kernel.beef; its function `claim` gated by no role: any sender; claim.zig):
-//!     {fn: "claim"}   the first: the head `amm/claim` `{claimant: <the sender>, since}` and the
-//!                       event `amm/claim` `{claimant: <hex>}` (the host grants it amm.admin);
-//!                       answered `{fn: "claim", result: {claimant: <hex>}}`. A later one: refused
-//!                       (`claimed`), nothing written, no event.
-//!     Each answered to the sender in that box: `{fn, request, replyTo, result | error}`. A body
-//!     that is itself an answer (`request` / `replyTo` in it: this program's answer looped back
-//!     when root's key is the instance's own, a one-key host) is not a request: nothing runs.
-//!
-//! **Called** (read routes; their filters: anyone, nothing logged):
-//!
-//!   tokens    `/tokens`: the enable list, newest first (tokens.zig `tokensJson`)
-//!   defaults  `/defaults`: the defaults, `{terms?, market?, enablePriceSats}` (tokens.zig `defaultsJson`)
-//!   discovery `/discovery`: `{on, since}`, or `{on: false}` (discovery.zig `json`)
-//!   admin     `/admin`: `{claimant, since}`, or `{}` unclaimed (claim.zig `json`)
-//!   serve     `/` (prefix): the Swap pages, www/ of the app's own tree (skein-sdk `files.serve`)
-//!
-//! **The paid enable** (0.15.3; paid.zig): `POST /enable?tokenId=&paymentTxid=&paymentVout=&derivationPrefix=
-//! &derivationSuffix=`, the body ONE BEEF with the token's deploy and the payment; filters kernel.brc104,
-//! kernel.beef, then this app's `enable-check` (fn `enableCheck`); the handler `enablePaid`, in the request's step
-//! (0.21.0; HANDOFF-2026-11-09 WALLET + SIGNER and its CORRECTION): (1) the payee key, BRC-29
-//! for the signed sender, from the SIGNER APP under any name (manifest `calls: {signer: "*"}`); (2) the payment
-//! output must pay it; (3) the payment's own BEEF (cut, parents first) into the CHAIN APP by its in-VM `ingest`
-//! (it records it and emits the broadcast); (4) filed with the WALLET APP, `callAs(file, "bsv", {outpoint,
-//! protocol: [2, "3241645161d8"], keyID: "<prefix> <suffix>", counterparty: <the sender>})` (manifest `calls:
-//! {wallet: ["bsv"]}`); (5) what the admin's enable does, keeping `{paidBy, paymentTxid, satoshisPaid}`. A payment a
-//! row of this app keeps, or the wallet app holds (`filed: false`): refused (409). No `amm/pay` box, no genesis wallet.
+//!     {fn: "discovery", args: {on}}   the head `amm/discovery` `{on, since}` and the event `amm/discovery` `{on}`.
+//!     {fn: "price", args: {sats | null}}   the price to enable a token: the head `amm/enable-price`.
+//!   Answered application/cbor `{fn, result}` (200) or `{fn, error: {code, message}}` (400).
+//! **request /amm/claim** (role `user`: any proven sender, the kernel's `caller`), body `{fn: "claim"}`: the
+//!   first: the head `amm/claim` `{claimant, since}` and the event `amm/claim` `{claimant: <hex>}` (the host
+//!   grants it amm.admin); answered `{fn: "claim", result: {claimant: <hex>}}`. A later one: 409 `claimed`,
+//!   nothing written, no event.
+//! **request /amm/enable** (the paid enable; role `user`; checks `chain.beef`, `amm.config.enableCheck`;
+//!   handler `amm.config.enablePaid`): `?tokenId=&paymentTxid=&paymentVout=&derivationPrefix=&derivationSuffix=`,
+//!   the body ONE BEEF with the token's deploy and the payment. `enableCheck` refuses in order (paid.zig
+//!   `check`: 403, 400, 409, 400, 402, 402, 409); the chain stage records the whole BEEF before the handler
+//!   (no `ingest` here: the handler only reads). The handler: (1) the payee key, BRC-29 for the signed sender,
+//!   from the SIGNER APP under any name (manifest `calls: {signer: "*"}`); (2) the payment output must pay it
+//!   (else 400); (3) filed with the WALLET APP, `callAs(file, "bsv", {outpoint, protocol: [2, "3241645161d8"],
+//!   keyID: "<prefix> <suffix>", counterparty: <the sender>})` (manifest `calls: {wallet: ["bsv"]}`; `filed:
+//!   false` → 409); (4) what the admin's enable does, keeping `{paidBy, paymentTxid, satoshisPaid}`; answered
+//!   application/json `{fn: "enable", result: <the row>}`.
+//! **Reads** (role anyone, nothing logged; input `read: true`): `/amm/tokens` (tokens.zig `tokensJson`),
+//!   `/amm/defaults` (`defaultsJson`), `/amm/discovery` (discovery.zig `json`), `/amm/admin` (claim.zig `json`);
+//!   `serve`, the Swap pages (www/ of the app's own tree, skein-sdk `files.serve`), named by the image's root
+//!   read row `/` (prefix, `root: "www"`, `index: "index.html"`).
 const std = @import("std");
 const w = @import("chain");
 const vm = @import("overlay_sk");
@@ -64,7 +51,6 @@ const discovery = @import("discovery.zig");
 const claim = @import("claim.zig");
 const paid = @import("paid.zig");
 const wl = @import("wallet");
-const ssk = @import("sk");
 const app = @import("app");
 const files = @import("files");
 const scbor = @import("sdk_cbor");
@@ -89,16 +75,7 @@ fn run(a: Allocator) anyerror!void {
     return step(a, in);
 }
 
-// ---------------------------------------------------------------- reads
-
-fn isFilter(in: Value) bool {
-    const f = in.get("filter") orelse return false;
-    return f == .boolean and f.boolean;
-}
-
-fn asFilterAnswer(a: Allocator, http: Value) !Value {
-    return .{ .map = try a.dupe(cbor.Entry, &.{.{ .key = "answer", .value = http }}) };
-}
+// ---------------------------------------------------------------- reads and checks (calls)
 
 fn httpJson(a: Allocator, status: u16, body: []const u8) !Value {
     return .{ .map = try a.dupe(cbor.Entry, &.{
@@ -113,6 +90,8 @@ fn headRecord(a: Allocator, name: []const u8) !?Value {
     return try vm.store().getValue(a, c);
 }
 
+/// A call (input kind "call"): a read row's handler (`read: true`, arg {caller?, method, path, query, headers,
+/// body, row}) or a row's check (`check: true`, arg {request, row, caller?, method, path, query, headers, body}).
 fn call(a: Allocator, in: Value) !void {
     const func = in.getText("fn") orelse return error.BadInput;
     const arg = try vm.callArg(a, in);
@@ -127,12 +106,12 @@ fn call(a: Allocator, in: Value) !void {
     else if (eql(u8, func, "serve"))
         try servePages(a, arg)
     else if (eql(u8, func, "enableCheck"))
-        return vm.answer(a, try enableCheck(a, arg))
-    else if (eql(u8, func, "enablePaid"))
-        return vm.answer(a, try enablePaid(a, in, arg))
+        try enableCheck(a, arg)
+    else if (eql(u8, func, "configureCheck"))
+        try configureCheck(a, arg)
     else
         return error.UnknownFunction;
-    return vm.answer(a, if (isFilter(in)) try asFilterAnswer(a, ans) else ans);
+    return vm.answer(a, ans);
 }
 
 /// The request body's BEEF as the door handed it (its envelope: the wire bytes back), or null: no BEEF.
@@ -210,11 +189,9 @@ fn enablePaid(a: Allocator, in: Value, arg: Value) !Value {
     // 2. The output pays it.
     if (!eql(u8, out.script, &wl.brc29.p2pkh(key))) return problemJson(a, 400, "ERR_INVALID_PAYMENT", "the payment output does not pay this exchange's BRC-29 key for the sender and the named derivation");
     const sender_hex = try a.dupe(u8, &std.fmt.bytesToHex(sender[0..33].*, .lower));
-    // 3. The payment into the chain app, in this step (chain 0.10.0 `ingest` as an in-VM call: it records it and emits
-    //    the broadcast; the payer paid BRC-177 nosend, so nobody else sends it). Its own BEEF, cut parents first.
-    const chain_prog = (try appProgram(a, "chain", "chain")) orelse return problemJson(a, 503, "ERR_UNAVAILABLE", "no chain app is installed (no head chain/app)");
-    _ = ssk.call(a, chain_prog, "ingest", try cbor.encode(a, .{ .map = try a.dupe(cbor.Entry, &.{.{ .key = "beef", .value = .{ .bytes = try paid.cutFor(a, wire, np.txid) } }}) })) catch |e|
-        return problemJson(a, 400, "ERR_INVALID_PAYMENT", try std.fmt.allocPrint(a, "the chain app did not take the payment in: {s}", .{@errorName(e)}));
+    // 3. (skein next, the chain stage 2026-11-30) The payment is in the chain app already: the row's check
+    //    `chain.beef` validated the body's BEEF and the chain stage recorded it (and announced it for broadcast)
+    //    before this handler. The handler only reads: no `ingest` of the arrival.
     // 4. Filed with the wallet app as ours, under the BSV basket, with the payer's BRC-29 derivation (HANDOFF-2026-11-09
     //    WALLET + SIGNER point 9 and its CORRECTION: "listing payment → filed as ours with the payer's derivation").
     const wallet_prog = (try appProgram(a, "wallet", "wallet")) orelse return problemJson(a, 503, "ERR_UNAVAILABLE", "no wallet app is installed (no head wallet/app)");
@@ -251,14 +228,88 @@ fn fromSdk(a: Allocator, v: scbor.Value) !Value {
     return cbor.decode(a, try scbor.encode(a, v));
 }
 
-/// The read `/`: the pages from the app's own tree (the installed app record's `tree`).
+/// The read `/` (the image's root read row, prefix, its settings `root` and `index`): the pages from the app's own
+/// tree (the installed app record's `tree`). skein next: the read's input names its row (`row`: path, prefix,
+/// root, index); the SDK's `files.serve` takes the matched row as `match` ({prefix, address, root, index}).
 fn servePages(a: Allocator, arg: Value) !Value {
-    const req = try toSdk(a, arg);
+    var es: std.ArrayList(cbor.Entry) = .empty;
+    for (arg.map) |e| if (!eql(u8, e.key, "match")) try es.append(a, e);
+    if (arg.get("row")) |row| if (row == .map) {
+        var ms: std.ArrayList(cbor.Entry) = .empty;
+        if (row.get("prefix")) |p| try ms.append(a, .{ .key = "prefix", .value = p });
+        if (row.get("path")) |p| try ms.append(a, .{ .key = "address", .value = p });
+        if (row.get("root")) |p| try ms.append(a, .{ .key = "root", .value = p });
+        if (row.get("index")) |p| try ms.append(a, .{ .key = "index", .value = p });
+        try es.append(a, .{ .key = "match", .value = .{ .map = ms.items } });
+    };
+    const req = try toSdk(a, .{ .map = es.items });
     const m = try app.manifestOf(a, app_name);
     return fromSdk(a, try files.serve(a, req, scbor.Value.cidOf(m.get("tree")), files.rowOptions(req)));
 }
 
-// ---------------------------------------------------------------- steps
+// ---------------------------------------------------------------- the check of /amm/configure (door 2)
+
+fn reject(a: Allocator, status: u16, code: []const u8, reason: []const u8) !Value {
+    return .{ .map = try a.dupe(cbor.Entry, &.{.{ .key = "reject", .value = .{ .map = try a.dupe(cbor.Entry, &.{
+        .{ .key = "status", .value = .{ .uint = status } },
+        .{ .key = "code", .value = .{ .text = code } },
+        .{ .key = "reason", .value = .{ .text = reason } },
+    }) } }}) };
+}
+
+fn passUntouched(a: Allocator) !Value {
+    return .{ .map = try a.dupe(cbor.Entry, &.{.{ .key = "pass", .value = .{ .map = &.{} } }}) };
+}
+
+/// The row's check `configureCheck` (door 2, the chain stage 2026-11-30 point 5): the admin's request
+/// `{fn, args}` (dag-cbor). Only `enable` with `args.beef` (bytes) carries a BEEF: the token id and the
+/// deploy in its subject checked (tokens.zig `deployOf`, an app condition on top), then the BEEF to the chain
+/// app's `validate` — its refusal is this check's (400 ERR_BEEF, nothing written); passed, the request
+/// handed on with `args.beef` the chain app's envelope (the chain stage records the BEEF before the
+/// handler). Every other request passes untouched (the handler answers its own refusals).
+fn configureCheck(a: Allocator, arg: Value) !Value {
+    const req = arg.get("request") orelse return reject(a, 400, "ERR_BAD_REQUEST", "configureCheck is a request row's check");
+    const payload = req.get("payload") orelse return reject(a, 400, "ERR_BAD_REQUEST", "a request with no payload");
+    const body = cbor.decode(a, payload.getBytes("body") orelse "") catch return reject(a, 400, "ERR_BAD_REQUEST", "want a dag-cbor body {fn, args}");
+    if (body != .map) return reject(a, 400, "ERR_BAD_REQUEST", "want a dag-cbor body {fn, args}");
+    if (!eql(u8, body.getText("fn") orelse "", "enable")) return passUntouched(a);
+    const fargs = body.get("args") orelse return passUntouched(a);
+    if (fargs != .map) return passUntouched(a);
+    const given = fargs.get("beef") orelse return passUntouched(a);
+    const bytes = switch (given) {
+        .bytes => |b| b,
+        else => return reject(a, 400, "ERR_BAD_REQUEST", "args.beef: want the deploy's Atomic BEEF (bytes)"),
+    };
+    const id = (try tokenIdArg(a, body)) orelse return reject(a, 400, "ERR_BAD_REQUEST", "want args {tokenId: <txid>_<vout>, beef}");
+    switch (try tokens.deployOf(a, id, bytes)) {
+        .refused => |why| return reject(a, 400, "ERR_BAD_DEPLOY", why),
+        .ok => {},
+    }
+    const chain_prog = (try appProgram(a, "chain", "chain")) orelse return reject(a, 503, "ERR_UNAVAILABLE", "no chain app is installed (no head chain/app)");
+    const out = try vm.call(a, chain_prog, "validate", .{ .map = try a.dupe(cbor.Entry, &.{.{ .key = "beef", .value = .{ .bytes = bytes } }}) });
+    if (out.get("reject") != null) return out;
+    const pass = out.get("pass") orelse return error.ChainAnsweredNeither;
+    const env = pass.get("envelope") orelse return error.ChainAnsweredNoEnvelope;
+    return .{ .map = try a.dupe(cbor.Entry, &.{.{ .key = "pass", .value = .{ .map = try a.dupe(cbor.Entry, &.{
+        .{ .key = "request", .value = try withBeef(a, req, body, env) },
+    }) } }}) };
+}
+
+/// The request record with its payload's body re-encoded: `args.beef` replaced by `beef`.
+fn withBeef(a: Allocator, req: Value, body: Value, beef: Value) !Value {
+    var as: std.ArrayList(cbor.Entry) = .empty;
+    for (body.get("args").?.map) |e| try as.append(a, if (eql(u8, e.key, "beef")) .{ .key = "beef", .value = beef } else e);
+    var bs: std.ArrayList(cbor.Entry) = .empty;
+    for (body.map) |e| try bs.append(a, if (eql(u8, e.key, "args")) .{ .key = "args", .value = .{ .map = as.items } } else e);
+    const bytes = try cbor.encode(a, .{ .map = bs.items });
+    var ps: std.ArrayList(cbor.Entry) = .empty;
+    for (req.get("payload").?.map) |e| try ps.append(a, if (eql(u8, e.key, "body")) .{ .key = "body", .value = .{ .bytes = bytes } } else e);
+    var rs: std.ArrayList(cbor.Entry) = .empty;
+    for (req.map) |e| try rs.append(a, if (eql(u8, e.key, "payload")) .{ .key = "payload", .value = .{ .map = ps.items } } else e);
+    return .{ .map = rs.items };
+}
+
+// ---------------------------------------------------------------- the request rows' handlers (steps)
 
 fn resultRecord(a: Allocator, op: []const u8, fields: []const cbor.Entry) !Value {
     var es: std.ArrayList(cbor.Entry) = .empty;
@@ -270,38 +321,52 @@ fn resultRecord(a: Allocator, op: []const u8, fields: []const cbor.Entry) !Value
     return .{ .map = es.items };
 }
 
+/// A request row's handler (skein next): input kind "step", args {fn, caller?, method, path, query, headers, body,
+/// row, request}. `configure` (row /amm/configure, role amm.admin) and `claim` (row /amm/claim, role user) take a
+/// dag-cbor body {fn, args}; `enablePaid` (row /amm/enable) takes the BEEF the chain stage recorded (the body the
+/// chain app's envelope, chain.beef).
 fn step(a: Allocator, in: Value) !void {
-    const s = vm.store();
     const args = in.get("args") orelse return error.BadInput;
-    const box = args.getText("box") orelse "";
-    const body = try s.getValue(a, args.getCid("body") orelse return error.BadInput);
-    const is_claim = eql(u8, box, claim.box);
-    if (!is_claim and !eql(u8, box, tokens.admin_box)) return error.BadInput;
-    if (tokens.isAnswer(body)) {
-        _ = try vm.finish(a, s, try resultRecord(a, "answer", &.{}));
-        return;
+    const handler = args.getText("fn") orelse "";
+    if (eql(u8, handler, "enablePaid")) {
+        const ans = try enablePaid(a, in, args);
+        try vm.keep(try vm.store().putValue(a, try resultRecord(a, "enablePaid", &.{.{ .key = "status", .value = ans.get("status").? }})));
+        return vm.answer(a, ans);
     }
-    const func = body.getText("fn") orelse "";
+    const is_claim = eql(u8, handler, "claim");
+    if (!is_claim and !eql(u8, handler, "configure")) return error.UnknownFunction;
+    const body = cbor.decode(a, bodyBytes(args) orelse "") catch Value.null;
+    const func = if (body == .map) body.getText("fn") orelse "" else "";
     if (is_claim) {
         if (eql(u8, func, "claim")) return claimSet(a, in, args);
-        return answerRoot(a, args, func, try tokens.refusal(a, func, args.getCid("message"), "unknown-fn", "amm/claim takes claim"));
+        return answerRoot(a, func, try tokens.refusal(a, func, "unknown-fn", "/amm/claim takes {fn: \"claim\"}"));
     }
-    if (eql(u8, func, "enable")) return enable(a, in, args, body);
-    if (eql(u8, func, "disable")) return disable(a, in, args, body);
-    if (eql(u8, func, "terms")) return termsSet(a, args, body);
-    if (eql(u8, func, "defaults")) return defaults(a, args, body);
-    if (eql(u8, func, "discovery")) return discoverySet(a, in, args, body);
-    if (eql(u8, func, "price")) return priceSet(a, args, body);
-    return answerRoot(a, args, func, try tokens.refusal(a, func, args.getCid("message"), "unknown-fn", "amm/admin takes enable, disable, terms, defaults, discovery and price"));
+    if (eql(u8, func, "enable")) return enable(a, in, body);
+    if (eql(u8, func, "disable")) return disable(a, in, body);
+    if (eql(u8, func, "terms")) return termsSet(a, body);
+    if (eql(u8, func, "defaults")) return defaults(a, body);
+    if (eql(u8, func, "discovery")) return discoverySet(a, in, body);
+    if (eql(u8, func, "price")) return priceSet(a, body);
+    return answerRoot(a, func, try tokens.refusal(a, func, "unknown-fn", "/amm/configure takes {fn, args}: enable, disable, terms, defaults, discovery and price"));
 }
 
-/// Answer the message's sender in the box it wrote to; the thread ends.
-fn answerRoot(a: Allocator, args: Value, op: []const u8, answer: Value) !void {
-    if (answer.get("error")) |e| std.log.err("{s}: refused: {s}", .{ op, e.getText("message") orelse "" });
-    if (args.getBytes("sender")) |sender| {
-        _ = vm.send(a, sender, args.getText("box") orelse tokens.admin_box, answer) catch |e| std.log.err("{s}: the answer is not sent: {s}", .{ op, @errorName(e) });
-    }
-    _ = try vm.finish(a, vm.store(), try resultRecord(a, op, &.{.{ .key = "answer", .value = answer }}));
+fn bodyBytes(args: Value) ?[]const u8 {
+    return args.getBytes("body");
+}
+
+/// The request's answer `{status, type: application/cbor, body: dag-cbor {fn, result} | {fn, error: {code,
+/// message}}}` (200; a refusal 400, a claim of a claimed exchange 409), its result record kept.
+fn answerRoot(a: Allocator, op: []const u8, answer: Value) !void {
+    const status: u16 = if (answer.get("error")) |e| blk: {
+        std.log.err("{s}: refused: {s}", .{ op, e.getText("message") orelse "" });
+        break :blk if (eql(u8, e.getText("code") orelse "", "claimed")) 409 else 400;
+    } else 200;
+    try vm.keep(try vm.store().putValue(a, try resultRecord(a, op, &.{.{ .key = "answer", .value = answer }})));
+    return vm.answer(a, .{ .map = try a.dupe(cbor.Entry, &.{
+        .{ .key = "status", .value = .{ .uint = status } },
+        .{ .key = "type", .value = .{ .text = "application/cbor" } },
+        .{ .key = "body", .value = .{ .bytes = try cbor.encode(a, answer) } },
+    }) });
 }
 
 fn saveRow(a: Allocator, row: Value) !void {
@@ -312,6 +377,7 @@ fn saveRow(a: Allocator, row: Value) !void {
 
 fn tokenIdArg(a: Allocator, body: Value) !?[]const u8 {
     const fargs = body.get("args") orelse return null;
+    if (fargs != .map) return null;
     return tokens.canonicalId(a, fargs.getText("tokenId") orelse return null);
 }
 
@@ -319,98 +385,93 @@ fn now(in: Value) u64 {
     return in.getUint("at") orelse in.getUint("now") orelse 0;
 }
 
-/// `enable {tokenId, beef?}`.
-fn enable(a: Allocator, in: Value, args: Value, body: Value) !void {
+/// `enable {tokenId, beef?}`: `beef` the chain app's envelope (the row's check `configureCheck` validated it and
+/// the chain stage recorded it before this step), or left out for a token on the list (its kept `deploy`).
+fn enable(a: Allocator, in: Value, body: Value) !void {
     const s = vm.store();
-    const message = args.getCid("message");
-    const id = (try tokenIdArg(a, body)) orelse return answerRoot(a, args, "enable", try tokens.refusal(a, "enable", message, "bad-args", "want args {tokenId: <txid>_<vout>, beef}"));
+    const id = (try tokenIdArg(a, body)) orelse return answerRoot(a, "enable", try tokens.refusal(a, "enable", "bad-args", "want args {tokenId: <txid>_<vout>, beef}"));
     const prev = tokens.find(tokens.rowsOf(try headRecord(a, tokens.tokens_head)), id);
     const fargs = body.get("args").?;
     // The BEEF given, else the one kept on the token's row.
-    const env: Value = fargs.get("beef") orelse (if (prev) |p| p.get("deploy") else null) orelse return answerRoot(a, args, "enable", try tokens.refusal(a, "enable", message, "bad-args", "want args {tokenId, beef}: the deploy's Atomic BEEF"));
-    // The door's envelope (shruggr/skein#146: its exact wire bytes back through `wireOf`), or the bytes.
+    const env: Value = fargs.get("beef") orelse (if (prev) |p| p.get("deploy") else null) orelse return answerRoot(a, "enable", try tokens.refusal(a, "enable", "bad-args", "want args {tokenId, beef}: the deploy's Atomic BEEF"));
+    // The chain app's envelope (its exact wire bytes back through `wireOf`); bytes only on a row kept before.
     const wire: []const u8 = switch (env) {
         .bytes => |b| b,
-        .map => w.record.wireOf(a, s, env) catch |e| return answerRoot(a, args, "enable", try tokens.refusal(a, "enable", message, "bad-args", try std.fmt.allocPrint(a, "beef: not a BEEF the door read ({s})", .{@errorName(e)}))),
-        else => return answerRoot(a, args, "enable", try tokens.refusal(a, "enable", message, "bad-args", "beef: want the deploy's Atomic BEEF (bytes)")),
+        .map => w.record.wireOf(a, s, env) catch |e| return answerRoot(a, "enable", try tokens.refusal(a, "enable", "bad-args", try std.fmt.allocPrint(a, "beef: not a BEEF the chain app read ({s})", .{@errorName(e)}))),
+        else => return answerRoot(a, "enable", try tokens.refusal(a, "enable", "bad-args", "beef: want the deploy's Atomic BEEF (bytes)")),
     };
     const d = switch (try tokens.deployOf(a, id, wire)) {
-        .refused => |why| return answerRoot(a, args, "enable", try tokens.refusal(a, "enable", message, "bad-args", why)),
+        .refused => |why| return answerRoot(a, "enable", try tokens.refusal(a, "enable", "bad-args", why)),
         .ok => |x| x,
     };
     const row = try tokens.enabledRow(a, d, now(in), env);
     try saveRow(a, row);
     _ = try vm.emitEvent(a, try tokens.enabledEvent(a, d.token_id, wire, try headRecord(a, tokens.defaults_head)));
-    return answerRoot(a, args, "enable", try tokens.answer(a, "enable", message, try tokens.shown(a, row)));
+    return answerRoot(a, "enable", try tokens.answer(a, "enable", try tokens.shown(a, row)));
 }
 
 /// `disable {tokenId}`.
-fn disable(a: Allocator, in: Value, args: Value, body: Value) !void {
-    const message = args.getCid("message");
-    const id = (try tokenIdArg(a, body)) orelse return answerRoot(a, args, "disable", try tokens.refusal(a, "disable", message, "bad-args", "want args {tokenId: <txid>_<vout>}"));
-    const prev = tokens.find(tokens.rowsOf(try headRecord(a, tokens.tokens_head)), id) orelse return answerRoot(a, args, "disable", try tokens.refusal(a, "disable", message, "bad-args", try std.fmt.allocPrint(a, "{s} is not on the list", .{id})));
+fn disable(a: Allocator, in: Value, body: Value) !void {
+    const id = (try tokenIdArg(a, body)) orelse return answerRoot(a, "disable", try tokens.refusal(a, "disable", "bad-args", "want args {tokenId: <txid>_<vout>}"));
+    const prev = tokens.find(tokens.rowsOf(try headRecord(a, tokens.tokens_head)), id) orelse return answerRoot(a, "disable", try tokens.refusal(a, "disable", "bad-args", try std.fmt.allocPrint(a, "{s} is not on the list", .{id})));
     const row = try tokens.updated(a, prev, .disabled, &.{.{ .key = "since", .value = .{ .uint = now(in) } }}, &.{});
     try saveRow(a, row);
     _ = try vm.emitEvent(a, try tokens.disabledEvent(a, id));
-    return answerRoot(a, args, "disable", try tokens.answer(a, "disable", message, try tokens.shown(a, row)));
+    return answerRoot(a, "disable", try tokens.answer(a, "disable", try tokens.shown(a, row)));
 }
 
 /// `terms {tokenId, terms}`: the event only.
-fn termsSet(a: Allocator, args: Value, body: Value) !void {
-    const message = args.getCid("message");
+fn termsSet(a: Allocator, body: Value) !void {
     switch (try tokens.termsChange(a, tokens.rowsOf(try headRecord(a, tokens.tokens_head)), body.get("args"))) {
-        .bad => |why| return answerRoot(a, args, "terms", try tokens.refusal(a, "terms", message, "bad-args", why)),
+        .bad => |why| return answerRoot(a, "terms", try tokens.refusal(a, "terms", "bad-args", why)),
         .ok => |c| {
             const ev = try tokens.termsEvent(a, c.token_id, c.terms);
             _ = try vm.emitEvent(a, ev);
-            return answerRoot(a, args, "terms", try tokens.answer(a, "terms", message, ev));
+            return answerRoot(a, "terms", try tokens.answer(a, "terms", ev));
         },
     }
 }
 
 /// `defaults {terms?, market?}`.
-fn defaults(a: Allocator, args: Value, body: Value) !void {
+fn defaults(a: Allocator, body: Value) !void {
     const s = vm.store();
-    const message = args.getCid("message");
     switch (try tokens.withDefaults(a, try headRecord(a, tokens.defaults_head), body.get("args"))) {
-        .bad => |why| return answerRoot(a, args, "defaults", try tokens.refusal(a, "defaults", message, "bad-args", why)),
+        .bad => |why| return answerRoot(a, "defaults", try tokens.refusal(a, "defaults", "bad-args", why)),
         .ok => |rec| {
             try vm.advance(tokens.defaults_head, try s.putValue(a, rec));
-            return answerRoot(a, args, "defaults", try tokens.answer(a, "defaults", message, rec));
+            return answerRoot(a, "defaults", try tokens.answer(a, "defaults", rec));
         },
     }
 }
 
 /// `discovery {on}`: the record and the event.
-fn discoverySet(a: Allocator, in: Value, args: Value, body: Value) !void {
-    const message = args.getCid("message");
-    const on = discovery.onArg(body.get("args")) orelse return answerRoot(a, args, "discovery", try tokens.refusal(a, "discovery", message, "bad-args", "want args {on: true | false}"));
+fn discoverySet(a: Allocator, in: Value, body: Value) !void {
+    const on = discovery.onArg(body.get("args")) orelse return answerRoot(a, "discovery", try tokens.refusal(a, "discovery", "bad-args", "want args {on: true | false}"));
     const rec = try discovery.record(a, on, now(in));
     try vm.advance(discovery.head, try vm.store().putValue(a, rec));
     _ = try vm.emitEvent(a, try discovery.event(a, on));
-    return answerRoot(a, args, "discovery", try tokens.answer(a, "discovery", message, rec));
+    return answerRoot(a, "discovery", try tokens.answer(a, "discovery", rec));
 }
 
 /// `price {sats | null}` (0.15.0; 0.15.3: the record only).
-fn priceSet(a: Allocator, args: Value, body: Value) !void {
-    const message = args.getCid("message");
+fn priceSet(a: Allocator, body: Value) !void {
     const sats = switch (paid.priceArg(body.get("args"))) {
-        .bad => |why| return answerRoot(a, args, "price", try tokens.refusal(a, "price", message, "bad-args", why)),
+        .bad => |why| return answerRoot(a, "price", try tokens.refusal(a, "price", "bad-args", why)),
         .ok => |n| n,
     };
     const rec = try paid.priceRecord(a, sats);
     try vm.advance(paid.price_head, try vm.store().putValue(a, rec));
-    return answerRoot(a, args, "price", try tokens.answer(a, "price", message, rec));
+    return answerRoot(a, "price", try tokens.answer(a, "price", rec));
 }
 
-/// `claim` (box amm/claim, any sender): the first claim recorded and emitted; a later one refused.
+/// `claim` (row /amm/claim, role user: any proven sender, the kernel's `caller`): the first claim recorded and
+/// emitted; a later one refused (409 `claimed`).
 fn claimSet(a: Allocator, in: Value, args: Value) !void {
-    const message = args.getCid("message");
-    const sender = args.getBytes("sender") orelse return answerRoot(a, args, "claim", try tokens.refusal(a, "claim", message, "no-sender", "a claim is a signed message: its sender is the claimant"));
+    const sender = args.getBytes("caller") orelse return answerRoot(a, "claim", try tokens.refusal(a, "claim", "no-sender", "a claim is a signed request: its sender is the claimant"));
     if (claim.claimantOf(try headRecord(a, claim.head))) |held| {
-        return answerRoot(a, args, "claim", try tokens.refusal(a, "claim", message, "claimed", try std.fmt.allocPrint(a, "this exchange is claimed: its admin is {s}", .{try claim.hex(a, held)})));
+        return answerRoot(a, "claim", try tokens.refusal(a, "claim", "claimed", try std.fmt.allocPrint(a, "this exchange is claimed: its admin is {s}", .{try claim.hex(a, held)})));
     }
     try vm.advance(claim.head, try vm.store().putValue(a, try claim.record(a, sender, now(in))));
     _ = try vm.emitEvent(a, try claim.event(a, sender));
-    return answerRoot(a, args, "claim", try tokens.answer(a, "claim", message, try claim.result(a, sender)));
+    return answerRoot(a, "claim", try tokens.answer(a, "claim", try claim.result(a, sender)));
 }

@@ -23,7 +23,6 @@ const eql = std.mem.eql;
 
 pub const price_head = "amm/enable-price";
 pub const price_kind = "amm-enable-price";
-/// 0.15.3: the box the paid enable's payment goes to, from this instance itself (a loopback message), for the wallet.
 
 fn map(a: Allocator, es: []const cbor.Entry) !Value {
     return .{ .map = try a.dupe(cbor.Entry, es) };
@@ -205,27 +204,19 @@ pub fn paidRow(a: Allocator, row: Value, paid_by: []const u8, txid: []const u8, 
     return .{ .map = es.items };
 }
 
-/// A filter's refusal: `{reject: {status, code, reason}}`; with the price (402), the answer itself:
-/// `{status: "error", code, satoshisRequired, description}`.
+/// The check's refusal: `{reject: {status, code, reason}}` (skein next: a check answers reject or pass, never an
+/// answer of its own — the host renders `{status: "error", code, description}`); with the price (402), the reason
+/// names it: `… (satoshisRequired <n>)`.
 pub fn rejectAnswer(a: Allocator, r: Refusal) !Value {
-    if (r.satoshis_required) |n| {
-        var out: std.Io.Writer.Allocating = .init(a);
-        var jw: std.json.Stringify = .{ .writer = &out.writer };
-        try jw.write(.{ .status = "error", .code = r.code, .satoshisRequired = n, .description = r.reason });
-        return map(a, &.{.{ .key = "answer", .value = try map(a, &.{
-            .{ .key = "status", .value = .{ .uint = r.status } },
-            .{ .key = "type", .value = .{ .text = "application/json" } },
-            .{ .key = "body", .value = .{ .bytes = out.written() } },
-        }) }});
-    }
+    const reason = if (r.satoshis_required) |n| try std.fmt.allocPrint(a, "{s} (satoshisRequired {d})", .{ r.reason, n }) else r.reason;
     return map(a, &.{.{ .key = "reject", .value = try map(a, &.{
         .{ .key = "status", .value = .{ .uint = r.status } },
         .{ .key = "code", .value = .{ .text = r.code } },
-        .{ .key = "reason", .value = .{ .text = r.reason } },
+        .{ .key = "reason", .value = .{ .text = reason } },
     }) }});
 }
 
-/// A filter's pass, untouched: `{pass: {}}`.
+/// The check's pass, untouched: `{pass: {}}`.
 pub fn passAnswer(a: Allocator) !Value {
     return map(a, &.{.{ .key = "pass", .value = .{ .map = &.{} } }});
 }
