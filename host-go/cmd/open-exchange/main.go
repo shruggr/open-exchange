@@ -40,6 +40,7 @@ import (
 	"github.com/shruggr/open-exchange/host-go/exchange"
 	"github.com/shruggr/open-exchange/host-go/firstrun"
 	"github.com/shruggr/open-exchange/host-go/pools"
+	"github.com/shruggr/open-exchange/host-go/relay"
 	"github.com/shruggr/open-exchange/host-go/testops"
 )
 
@@ -207,18 +208,22 @@ func startExchange(vars map[string]string, given env) (*running, error) {
 	if err != nil {
 		return nil, err
 	}
-	// cli.ts:98-100: the application's reads — relay.route first (OX3), then the pool reads, GETs only (pools.ts).
+	var ops control.Ops
+	var appRead front.AppRead // relay.Route (OX3)
 	var pl *pools.Pools
+	cfg.Images = embedded.Resolver()
+	cfg.TopicResolver = colorTopic
+	cfg.Ops = func(op string, line map[string]any) (any, error) { return ops(op, line) }
+	// cli.ts:98-100: the application's reads — relay.route first, then the pool reads, GETs only (pools.ts).
 	cfg.AppRead = func(ctx context.Context, handle, route string, u *front.URL, req front.Request) (*front.Response, error) {
+		if r, err := appRead(ctx, handle, route, u, req); r != nil || err != nil {
+			return r, err
+		}
 		if req.Method != "GET" {
 			return nil, nil
 		}
 		return pl.AppRead(ctx, handle, route, u, req)
 	}
-	var ops control.Ops
-	cfg.Images = embedded.Resolver()
-	cfg.TopicResolver = colorTopic
-	cfg.Ops = func(op string, line map[string]any) (any, error) { return ops(op, line) }
 	cfg.Log = func(source, line string) { given.out("[" + source + "] " + line) }
 	h, err := compose.Open(cfg)
 	if err != nil {
@@ -229,6 +234,7 @@ func startExchange(vars map[string]string, given env) (*running, error) {
 	pl = pools.New(pools.Composed(h), log, store)
 	x := exchange.New(exchange.Options{Host: h, HostKey: identity, HostWallet: wallet, Log: log, SwapApp: app, Modules: modules})
 	ops = testops.Folds(testops.Ops(h, x), pl)
+	appRead = relay.New(relay.Compose{H: h}, log).Route // AppRead = relay.Route then pools.AppRead (cli.ts:98-100)
 	if err := h.Serve(context.Background()); err != nil {
 		h.Close()
 		store.Close()
