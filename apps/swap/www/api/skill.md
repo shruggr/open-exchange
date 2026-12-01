@@ -162,8 +162,9 @@ Then, with the admin wallet (`examples/admin-setup.ts`, `origin: "http://localho
 3. `setDiscovery(true)`: deploys must be indexed for enables and pools.
 4. `enableToken(tokenId)` (admin, free), or `setEnablePrice(sats)` to sell listings.
 
-`examples/local-exchange.sh` starts the host, waits, and prints the status reads. The message
-table, roles and terms naming: `references/admin-messages.md`.
+`examples/local-exchange.sh` starts the host, waits, and prints the status reads. The request
+table (skein next: signed requests to `/amm/claim` and `/amm/configure`, no messages), roles and
+terms naming: `references/admin-messages.md`.
 
 ## Recovery
 
@@ -261,7 +262,7 @@ client README after an upgrade.
   the swap relay, the overlay write formats.
 - **`<origin>/api/openapi.json`**: the full OpenAPI 3.1 spec, served live by the host (search
   with `jq`; do not load whole).
-- **`references/admin-messages.md`**: roles, the admin message table and client calls, terms
+- **`references/admin-messages.md`**: roles, the admin request table and client calls, terms
   naming, the host's enable reaction, the paid enable and its refusal codes.
 - **`references/wallet-headless.md`**: the headless wallet recipe with the overlay provider,
   the hex shim, the three overrides, and funding.

@@ -40,6 +40,11 @@ swap, and nothing left the wallet beyond what `returned` reports. Offer a retry 
 
 ## A staging tx the network took but the overlay never admitted
 
+skein next (E3): the client checks its own submit of staged tokens before any leg — when this
+host's overlay did not admit them (a refusal, or no answer twice) `executeSwap` throws
+`ClientError` (`refused`, or `network`), "… were not admitted by this exchange's overlay, so no
+swap was sent (…)", and the staged rows stay in the swap basket. Resubmit (below) or move back.
+
 Symptom: the staging action is in the wallet's history and on chain, but `settleSwaps` cannot
 file it, `moveBackTokens` fails (the overlay does not know the staged outputs), `inSwaps` stays
 non-zero. Seen when the hosted front door rate-limited `/submit` (HTTP 500,

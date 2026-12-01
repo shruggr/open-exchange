@@ -26,9 +26,11 @@ spec | jq '.paths | to_entries[] | select(.value.get.tags[0]=="history") | .key'
 - Cache classes (`x-cache` on each operation): `state` = `public, max-age=5`; `imm` = immutable,
   only for bytes of a proven transaction; `stream` = `text/event-stream`; some host reads send no
   `Cache-Control`.
-- Writes are NOT on this API: overlay `POST /submit` (BRC-22, header `x-topics`) and
-  `POST /lookup` (BRC-24), signed admin messages (`/sendMessage`, `/call`, via the client), the
-  swap relay and the paid enable below.
+- Writes are NOT on this API: overlay `POST /submit` (BRC-22, header `x-topics`; skein next: judged
+  at the door, an undecided submission refused 422 `ERR_NOT_ADMITTED` at once, nothing waits) and
+  `POST /lookup` (BRC-24), the admin's signed requests (`POST /amm/claim`, `POST /amm/configure`:
+  dag-cbor `{fn, args}` → `{fn, result}`; `/call`; via the client), the swap relay and the paid
+  enable below.
 
 ## Routes
 

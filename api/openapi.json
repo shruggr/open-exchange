@@ -3,7 +3,7 @@
   "info": {
     "title": "Open Exchange public read API",
     "version": "0.28.2",
-    "description": "Plain HTTP reads over the exchange's index: JSON unless the route says bytes; list parameters are comma-separated and answered one record per key in query order. Writes stay on the overlay protocol (`POST /submit`, BRC-22; `POST /lookup`, BRC-24) and on `/sendMessage` and `/call`; the host reads `/<app>/.live/<topic>` and `/<app>/.events` stay as they are. Cache classes: `state` = `Cache-Control: public, max-age=5`; `imm` = `public, max-age=31536000, immutable`, only for the bytes of a proven (mined) transaction, else `state`; `stream` = `text/event-stream`, no cache. `{token}` is a token id `<txid>_<vout>`; a token's routes are under its instance, `/@<token>/amm/…`. Each operation carries `x-cache` (its class) and `x-answered-by`."
+    "description": "Plain HTTP reads over the exchange's index: JSON unless the route says bytes; list parameters are comma-separated and answered one record per key in query order. Writes stay on the overlay protocol (`POST /submit`, BRC-22, judged at the door: an undecided submission refused 422 `ERR_NOT_ADMITTED` at once; `POST /lookup`, BRC-24), on the swap app's signed request rows (`POST /amm/claim`, `POST /amm/configure`: BRC-104, dag-cbor `{fn, args}` → `{fn, result}`) and on `/call`; the host reads `/<app>/.live/<topic>` and `/<app>/.events` stay as they are. Cache classes: `state` = `Cache-Control: public, max-age=5`; `imm` = `public, max-age=31536000, immutable`, only for the bytes of a proven (mined) transaction, else `state`; `stream` = `text/event-stream`, no cache. `{token}` is a token id `<txid>_<vout>`; a token's routes are under its instance, `/@<token>/amm/…`. Each operation carries `x-cache` (its class) and `x-answered-by`."
   },
   "servers": [
     {
@@ -2704,7 +2704,7 @@
             }
           },
           "402": {
-            "description": "`ERR_PAYMENT_REQUIRED` (no payment named, or not in the BEEF), `ERR_PAYMENT_TOO_SMALL`: `{status: \"error\", code, satoshisRequired, description}`",
+            "description": "`ERR_PAYMENT_REQUIRED` (no payment named, or not in the BEEF), `ERR_PAYMENT_TOO_SMALL`: `{status: \"error\", code, description}` — the description names `satoshisRequired <n>` (no field: a check answers only code and description); the price is `enablePriceSats` on `GET /amm/defaults`",
             "content": {
               "application/json": {
                 "schema": {
@@ -2715,9 +2715,6 @@
                     },
                     "code": {
                       "type": "string"
-                    },
-                    "satoshisRequired": {
-                      "type": "integer"
                     },
                     "description": {
                       "type": "string"
