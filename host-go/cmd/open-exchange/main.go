@@ -33,6 +33,7 @@ import (
 	"github.com/shruggr/skein/host-go/compose"
 	"github.com/shruggr/skein/host-go/control"
 	"github.com/shruggr/skein/host-go/front"
+	"github.com/shruggr/skein/host-go/images"
 	"github.com/shruggr/skein/host-go/kernelwasm"
 
 	"github.com/shruggr/open-exchange/host-go/analytics"
@@ -185,7 +186,14 @@ func startExchange(vars map[string]string, given env) (*running, error) {
 	if err != nil {
 		return nil, err
 	}
-	app, err := embedded.App(exchange.Swap, "../../apps/swap")
+	// The packaged swap app: the embedded one; OX_SWAP_APP_DIR (plan-go-host-g3-g5.md G5(b) [P]; cli.ts startExchange's
+	// `swapAppDir`, exchange.ts:240) names an app folder read instead (install.ts readApp: skein's images.ReadApp).
+	var app *images.AppTree
+	if dir := vars["OX_SWAP_APP_DIR"]; dir != "" {
+		app, err = images.ReadApp(dir)
+	} else {
+		app, err = embedded.App(exchange.Swap, "../../apps/swap")
+	}
 	if err != nil {
 		return nil, err
 	}
