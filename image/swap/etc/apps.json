@@ -1,27 +1,17 @@
 {
   "install": [
-    {
-      "url": "https://github.com/shruggr/skein-chain/archive/refs/tags/v0.12.1.tar.gz",
-      "hash": "ae466c8d297e192b0e56ebab435f2186a1bfa4f1"
-    },
-    {
-      "url": "https://github.com/shruggr/skein-signer/archive/refs/tags/v0.1.1.tar.gz",
-      "hash": "f456dabb7cd19516f457ebcd7b35e65270733cdf"
-    },
-    {
-      "url": "https://github.com/shruggr/skein-wallet/archive/refs/tags/v0.1.1.tar.gz",
-      "hash": "bbbf4c31cfe8a269867d19c218bf85cd5e291fd1"
-    },
+    "../../../wt-skein-chain-next",
+    "../../../wt-skein-signer-next",
+    "../../../wt-skein-wallet-next",
     "../../apps/swap"
   ],
   "routes": [
     {
-      "transport": "http",
-      "address": "/",
+      "kind": "read",
+      "path": "/",
       "prefix": true,
-      "filters": [
-        "amm.page"
-      ],
+      "role": "anyone",
+      "handler": "amm.config.serve",
       "root": "www",
       "index": "index.html"
     }

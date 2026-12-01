@@ -1,30 +1,24 @@
 {
   "install": [
-    {
-      "url": "https://github.com/shruggr/skein-chain/archive/refs/tags/v0.12.1.tar.gz",
-      "hash": "ae466c8d297e192b0e56ebab435f2186a1bfa4f1"
-    },
-    {
-      "url": "https://github.com/shruggr/skein-1color/archive/refs/tags/v0.20.1.tar.gz",
-      "hash": "74d126d2e06543e445b3592b6fb235b2d9b8e2b5"
-    }
+    "../../../wt-skein-chain-next",
+    "../../../wt-skein-mandala-next"
   ],
   "routes": [
     {
-      "transport": "http",
-      "address": "/submit",
-      "filters": [
-        "kernel.beef"
+      "kind": "request",
+      "path": "/submit",
+      "role": "anyone",
+      "checks": [
+        "chain.beef",
+        "1color.overlay.admits"
       ],
-      "program": "1color.overlay",
-      "fn": "submit"
+      "handler": "1color.overlay.submit"
     },
     {
-      "transport": "http",
-      "address": "/lookup",
-      "filters": [
-        "1color.lookup"
-      ]
+      "kind": "read",
+      "path": "/lookup",
+      "role": "anyone",
+      "handler": "1color.overlay.lookup"
     }
   ]
 }

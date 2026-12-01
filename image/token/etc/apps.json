@@ -1,38 +1,26 @@
 {
   "install": [
-    {
-      "url": "https://github.com/shruggr/skein-chain/archive/refs/tags/v0.12.1.tar.gz",
-      "hash": "ae466c8d297e192b0e56ebab435f2186a1bfa4f1"
-    },
-    {
-      "url": "https://github.com/shruggr/skein-signer/archive/refs/tags/v0.1.1.tar.gz",
-      "hash": "f456dabb7cd19516f457ebcd7b35e65270733cdf"
-    },
-    {
-      "url": "https://github.com/shruggr/skein-wallet/archive/refs/tags/v0.1.1.tar.gz",
-      "hash": "bbbf4c31cfe8a269867d19c218bf85cd5e291fd1"
-    },
-    {
-      "url": "https://github.com/shruggr/skein-amm/archive/refs/tags/v0.55.0.tar.gz",
-      "hash": "6d1fb037f736d746f3c3c880329e447c00797b0a"
-    }
+    "../../../wt-skein-chain-next",
+    "../../../wt-skein-signer-next",
+    "../../../wt-skein-wallet-next",
+    "../../../wt-skein-amm-next"
   ],
   "routes": [
     {
-      "transport": "http",
-      "address": "/submit",
-      "filters": [
-        "kernel.beef"
+      "kind": "request",
+      "path": "/submit",
+      "role": "anyone",
+      "checks": [
+        "chain.beef",
+        "amm.overlay.admits"
       ],
-      "program": "amm.overlay",
-      "fn": "submit"
+      "handler": "amm.overlay.submit"
     },
     {
-      "transport": "http",
-      "address": "/lookup",
-      "filters": [
-        "amm.lookup"
-      ]
+      "kind": "read",
+      "path": "/lookup",
+      "role": "anyone",
+      "handler": "amm.overlay.lookup"
     }
   ]
 }
