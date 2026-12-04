@@ -1,7 +1,7 @@
 {
   "install": [
     "../../../wt-skein-chain-next",
-    "../../../wt-skein-mandala-next"
+    "../../../wt-skein-1color-next"
   ],
   "routes": [
     {
